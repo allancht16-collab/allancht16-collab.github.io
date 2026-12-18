@@ -26,10 +26,22 @@
  <h2 id="hello"></h2>
  <div class="alerts" id="alerts"></div>
  <div class="mods3" id="cards"></div>
- <div class="grp" style="margin-top:18px">
+ <div class="grp" id="team" style="margin-top:18px" hidden>
+  <h3>Équipe et accès</h3>
+  <p class="mut" style="margin:4px 0 12px;font-size:14px">Invitez vos employés : ils créent ensuite leur compte avec la même adresse e-mail sur cette page et arrivent directement dans votre restaurant.</p>
+  <div class="list" id="tList"></div>
+  <form id="tForm" class="form" style="margin-top:14px">
+   <label>E-mail de l’employé<input name="email" type="email" required autocomplete="off"></label>
+   <label>Rôle<select name="role"><option value="cuisine">Cuisine : stock et planning</option><option value="salle">Salle : planning seulement</option><option value="gerant">Gérant : tout sauf l’équipe</option></select></label>
+   <label>Fiche employé (planning)<select name="emp" id="tEmp"></select></label>
+   <button class="pri" type="submit">Inviter</button>
+  </form>
+  <p class="mut" style="margin:12px 0 0;font-size:14px">Patron : tout, y compris l’équipe. Gérant : tous les modules. Cuisine : stock et lecture du planning. Salle : lecture du planning. Reliez chaque compte à sa fiche employé pour qu’il voie ses propres services en évidence.</p>
+ </div>
+ <div class="grp" id="rGrp" style="margin-top:18px">
   <h3>Votre restaurant</h3>
   <div class="form" style="margin-top:10px"><label>Nom affiché sur les bons de commande et les plannings<input id="resto"></label></div>
-  <p class="mut" style="margin:10px 0 0;font-size:14px">Un compte correspond à un restaurant : toute l’équipe peut utiliser le même identifiant pour voir les mêmes données.</p>
+  <p class="mut" style="margin:10px 0 0;font-size:14px">Chaque membre de l’équipe peut avoir son propre compte : le patron les invite dans la rubrique Équipe et accès.</p>
  </div>
 </main>
 
@@ -57,17 +69,41 @@ function render(){
  const m=t.slice(0,7),loss=s.pertes.filter(l=>l.date.startsWith(m)).reduce((a,l)=>a+l.valeur,0);
  $('hello').textContent=s.resto;
  const A=[];
- if(low.length)A.push(['/stock/#commandes',`${low.length} produit${low.length>1?'s':''} en stock bas : préparer les commandes`]);
- if(ot.length)A.push(['/planning/#heures',`${ot.length} employé${ot.length>1?'s':''} au-dessus de son contrat cette semaine`]);
- if(hi)A.push(['/couts/#rentabilite',`${hi} plat${hi>1?'s':''} avec un coût matière supérieur à 35 %`]);
+ if(low.length&&['patron','gerant','cuisine'].includes(M.acct?.role))A.push(['/stock/#commandes',`${low.length} produit${low.length>1?'s':''} en stock bas : préparer les commandes`]);
+ if(ot.length&&M.can('employes',true))A.push(['/planning/#heures',`${ot.length} employé${ot.length>1?'s':''} au-dessus de son contrat cette semaine`]);
+ if(hi&&M.can('plats',true))A.push(['/couts/#rentabilite',`${hi} plat${hi>1?'s':''} avec un coût matière supérieur à 35 %`]);
  $('alerts').innerHTML=A.map(([h,l])=>`<a href="${h}">${esc(l)}</a>`).join('');
+ const r=M.acct?.role,okS=['patron','gerant','cuisine'].includes(r),okC=['patron','gerant'].includes(r);
  const card=(href,c,title,rows,go)=>`<a class="mod" href="${href}" style="--c:${c}"><h2>${title}</h2><ul>${rows.map(([l,v,h])=>`<li class="${h?'hot':''}"><span>${l}</span><b>${esc(v)}</b></li>`).join('')}</ul><span class="go">${go} →</span></a>`;
  $('cards').innerHTML=
-  card('/stock/','#e2482d','Stock et commandes',[['Valeur du stock',chf(val)],['Articles en stock bas',low.length,low.length>0],['Commandes en cours',pend],['Pertes ce mois',chf(loss)]],'Ouvrir le stock')+
+  (okS?card('/stock/','#e2482d','Stock et commandes',[['Valeur du stock',chf(val)],['Articles en stock bas',low.length,low.length>0],['Commandes en cours',pend],['Pertes ce mois',chf(loss)]],'Ouvrir le stock'):'')+
   card('/planning/','#2e7d5b','Planning du personnel',[['Services aujourd’hui',todaySv.length],['Heures planifiées cette semaine',num(wkSv.reduce((a,x)=>a+dur(x),0),1)+' h'],['Employés en heures sup.',ot.length,ot.length>0],['Employés',s.emps.length]],'Ouvrir le planning')+
-  card('/couts/','#7a4fb5','Prix de revient et marges',[['Fiches techniques',s.plats.length],['Coût matière moyen',num(fc*100,1)+' %',fc>0.35],['Plats au-dessus de 35 %',hi,hi>0],['Ventes sur 30 jours',chf(s.ventes.filter(v=>v.date>=addDays(t,-29)).reduce((a,v)=>a+(v.ca||0),0))]],'Ouvrir les marges');
+  (okC?card('/couts/','#7a4fb5','Prix de revient et marges',[['Fiches techniques',s.plats.length],['Coût matière moyen',num(fc*100,1)+' %',fc>0.35],['Plats au-dessus de 35 %',hi,hi>0],['Ventes sur 30 jours',chf(s.ventes.filter(v=>v.date>=addDays(t,-29)).reduce((a,v)=>a+(v.ca||0),0))]],'Ouvrir les marges'):'');
  $('resto').value=s.resto;
+ $('rGrp').hidden=!M.can('reglages',true);
+ const showTeam=M.can('employes',true);$('team').hidden=!showTeam;
+ $('tForm').hidden=M.acct?.role!=='patron';
+ $('tEmp').innerHTML='<option value="">Aucune</option>'+s.emps.map(e=>`<option value="${esc(e.id)}">${esc(e.nom)}</option>`).join('');
+ if(showTeam)loadTeam();
 }
+let team=[];
+async function loadTeam(){
+ const {data,error}=await M.sb.from('membres').select('*').order('created_at');if(error)return;team=data;
+ const pat=M.acct?.role==='patron',E=M.S.emps;
+ $('tList').innerHTML=team.map(m=>{const me=m.user_id&&m.email===M.acct?.email;const emp=E.find(e=>e.id===m.emp);
+  return `<div class="item"><div><h3>${esc(m.email)}${m.user_id?'<span class="badge ok">Actif</span>':'<span class="badge">Invitation en attente</span>'}</h3><div class="meta">${esc(M.ROLES[m.role]||m.role)}${emp?' · fiche : '+esc(emp.nom):''}</div></div>
+  ${pat&&m.role!=='patron'?`<div class="acts" style="margin:0"><select data-mrole="${m.id}" aria-label="Rôle de ${esc(m.email)}">${['gerant','cuisine','salle'].map(x=>`<option value="${x}" ${x===m.role?'selected':''}>${M.ROLES[x]}</option>`).join('')}</select><select data-memp="${m.id}" aria-label="Fiche employé de ${esc(m.email)}"><option value="">Aucune fiche</option>${E.map(e=>`<option value="${esc(e.id)}" ${e.id===m.emp?'selected':''}>${esc(e.nom)}</option>`).join('')}</select><button class="edit" data-mdel="${m.id}">Retirer</button></div>`:''}</div>`}).join('');
+}
+$('tForm').addEventListener('submit',async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));
+ const {error}=await M.sb.rpc('equipe_inviter',{p_email:d.email,p_role:d.role,p_emp:d.emp});
+ if(error)return M.toast(/duplicate|unique/i.test(error.message)?'Cette adresse est déjà dans votre équipe':error.message);
+ e.target.reset();M.toast('Invitation enregistrée : la personne peut créer son compte avec cette adresse');loadTeam()});
+document.addEventListener('change',async e=>{const id=e.target.dataset.mrole||e.target.dataset.memp;if(!id)return;const m=team.find(x=>x.id===id);
+ const role=e.target.dataset.mrole?e.target.value:m.role,emp=e.target.dataset.memp?e.target.value:(m.emp||'');
+ const {error}=await M.sb.rpc('equipe_modifier',{p_id:id,p_role:role,p_emp:emp});M.toast(error?error.message:'Accès mis à jour');loadTeam()});
+document.addEventListener('click',async e=>{const id=e.target.dataset?.mdel;if(!id)return;const m=team.find(x=>x.id===id);
+ if(e.target.dataset.sure!=='1'){e.target.dataset.sure='1';e.target.textContent='Confirmer le retrait';return}
+ const {error}=await M.sb.rpc('equipe_retirer',{p_id:id});M.toast(error?error.message:`${m.email} retiré de l’équipe`);loadTeam()});
 $('resto').addEventListener('change',e=>M.change('Nom du restaurant mis à jour',()=>M.S.resto=e.target.value.trim()||'Mon restaurant'));
 
 M.start({path:'/app/',title:'Tableau de bord',sub:'Stock, planning et marges au même endroit.',

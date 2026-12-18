@@ -83,6 +83,7 @@ const overtime=()=>{const h=hoursBy(weekSvcs());return S().emps.filter(e=>(h[e.i
 function wkBar(id){$(id).innerHTML=`<button data-act="prevWk" aria-label="Semaine précédente">‹</button><strong>${wkLabel()}</strong><button data-act="nextWk" aria-label="Semaine suivante">›</button><button data-act="thisWk">Cette semaine</button>${id==='wk1'?`<select id="filtre" aria-label="Filtrer par poste"><option value="">Tous les postes</option>${POSTES.map(p=>`<option ${p===filtre?'selected':''}>${p}</option>`).join('')}</select><button class="pri" data-act="newSvc">+ Service</button>`:''}`}
 
 function rSemaine(){
+ document.body.classList.toggle('lecture',!M.can('services',true));
  wkBar('wk1');
  $('legend').innerHTML=POSTES.map(p=>`<span><i style="background:${COL[p]}"></i>${p}</span>`).join('');
  const bad=overlaps(),t=M.today();
@@ -90,7 +91,7 @@ function rSemaine(){
   const L=S().svcs.filter(s=>s.date===d&&(!filtre||s.poste===filtre)).sort((a,b)=>a.debut.localeCompare(b.debut));
   const tot=L.reduce((x,s)=>x+dur(s),0);
   return `<div class="day ${d===t?'now':''}"><h3>${dayName(d)} ${short(d)}<span>${tot?num(tot,1)+' h':''}</span></h3>
-  ${L.map(s=>{const e=emp(s.emp);return `<button class="svc ${bad.has(s.id)?'bad':''}" style="--c:${COL[s.poste]||COL.Autre}" data-act="editSvc" data-id="${s.id}"><b>${esc(s.debut)}–${esc(s.fin)}</b>${esc(e?e.nom:'Employé supprimé')} · ${esc(s.poste||'')}${bad.has(s.id)?'<span class="badge">Chevauchement</span>':''}${s.note?`<br><span class="mut">${esc(s.note)}</span>`:''}</button>`}).join('')}
+  ${L.map(s=>{const e=emp(s.emp);return `<button class="svc ${bad.has(s.id)?'bad':''} ${M.acct?.emp&&s.emp===M.acct.emp?'mine':''}" style="--c:${COL[s.poste]||COL.Autre}" data-act="editSvc" data-id="${s.id}"><b>${esc(s.debut)}–${esc(s.fin)}</b>${esc(e?e.nom:'Employé supprimé')} · ${esc(s.poste||'')}${bad.has(s.id)?'<span class="badge">Chevauchement</span>':''}${s.note?`<br><span class="mut">${esc(s.note)}</span>`:''}</button>`}).join('')}
   <button class="add" data-act="newSvc" data-date="${d}">+ Ajouter</button></div>`}).join('');
 }
 
@@ -121,7 +122,7 @@ function shareText(who){
 }
 function rPartager(){
  wkBar('wk3');
- const w=$('shWho'),v=w.value;
+ const w=$('shWho'),v=w.value||(!M.can('services',true)&&M.acct?.emp)||'';
  w.innerHTML='<option value="">Toute l’équipe</option>'+S().emps.map(e=>`<option value="${e.id}" ${e.id===v?'selected':''}>${esc(e.nom)}</option>`).join('');
  const txt=shareText(w.value);$('shTxt').value=txt;
  const e=emp(w.value);let tel=(e?.tel||'').replace(/[^\d+]/g,'');if(tel.startsWith('+'))tel=tel.slice(1);else if(tel.startsWith('00'))tel=tel.slice(2);else if(tel.startsWith('0'))tel='41'+tel.slice(1);
@@ -167,7 +168,7 @@ document.addEventListener('click',e=>{
  else if(a==='nextWk'){wk=addDays(wk,7);M.render()}
  else if(a==='thisWk'){wk=monday(M.today());M.render()}
  else if(a==='newSvc')svcForm(null,b.dataset.date);
- else if(a==='editSvc')svcForm(S().svcs.find(s=>s.id===id));
+ else if(a==='editSvc'){if(M.can('services',true))svcForm(S().svcs.find(s=>s.id===id))}
  else if(a==='delSvc'){const x=editing;M.close();M.change('Service supprimé',()=>M.S.svcs=S().svcs.filter(s=>s.id!==x))}
  else if(a==='newEmp')empForm();
  else if(a==='editEmp')empForm(emp(id));
@@ -182,8 +183,10 @@ document.addEventListener('click',e=>{
 M.start({path:'/planning/',title:'Planning du personnel',sub:'Services par poste, échanges et compteur d’heures.',
  tables:{emps:'employes',svcs:'services'},
  tabs:[['semaine','Semaine'],['heures','Heures'],['equipe','Équipe'],['partager','Partager']],
+ tabOk:id=>['semaine','partager'].includes(id)||M.can('employes',true),
+ canWrite:()=>M.can('services',true),
  badge:id=>id==='heures'?overtime().length:0,
- stats:()=>{const L=weekSvcs(),h=L.reduce((x,s)=>x+dur(s),0),o=overtime().length;return [[num(h,1)+' h','Heures planifiées cette semaine'],[L.length,'Services cette semaine'],[o,'Employés en heures sup.',o>0],[S().emps.length,'Employés']]},
+ stats:()=>{if(!M.can('employes',true)){const mine=weekSvcs().filter(s=>s.emp===M.acct?.emp);return [[num(mine.reduce((x,s)=>x+dur(s),0),1)+' h','Mes heures cette semaine'],[mine.length,'Mes services cette semaine'],[weekSvcs().length,'Services de l’équipe'],[S().emps.length,'Employés']]}const L=weekSvcs(),h=L.reduce((x,s)=>x+dur(s),0),o=overtime().length;return [[num(h,1)+' h','Heures planifiées cette semaine'],[L.length,'Services cette semaine'],[o,'Employés en heures sup.',o>0],[S().emps.length,'Employés']]},
  render:cur=>({semaine:rSemaine,heures:rHeures,equipe:rEquipe,partager:rPartager})[cur]()
 });
 }

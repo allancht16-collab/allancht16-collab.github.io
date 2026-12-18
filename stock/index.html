@@ -65,6 +65,8 @@ nav a .n{background:var(--acc);color:#fff;border-radius:99px;padding:0 7px;font-
   </div>
  </div>
 </header>
+<div id="trial" hidden style="background:#fff3e8;color:#5a2a12;padding:10px 16px;font-size:15px;text-align:center;font-weight:600"></div>
+<section class="auth" id="denied" hidden><h2 style="margin:0">Accès réservé</h2><p class="mut">Votre rôle ne donne pas accès au stock. Demandez au patron de modifier vos accès si besoin.</p><p><a href="/app/">Retour au tableau de bord</a></p></section>
 <nav id="nav" hidden aria-label="Sections du module"><div class="wrap" id="tabs"></div></nav>
 
 <section class="auth" id="auth" hidden>
@@ -215,7 +217,7 @@ const sb=window.supabase&&/^https:\/\//.test(SUPABASE_URL)?window.supabase.creat
 const TBL={prods:'produits',fours:'fournisseurs',cmds:'commandes',pertes:'pertes'};
 function clone(o){return JSON.parse(JSON.stringify(o))}
 const empty=()=>({resto:'Mon restaurant',fours:[],prods:[],cmds:[],pertes:[]});
-let S=empty(),synced=clone(S),me=null,queue=Promise.resolve();
+let S=empty(),synced=clone(S),me=null,acct=null,ro=false,queue=Promise.resolve();
 const setSync=t=>$('sync').textContent=t;
 const strip=({user_id,created_at,...r})=>{for(const k in r)if(r[k]===null)delete r[k];return r};
 async function load(){
@@ -228,17 +230,17 @@ async function load(){
  S=n;synced=clone(S);undo.length=0;render();setSync('À jour');
 }
 async function pushDiff(){
- if(!me)return;
+ if(!me||!acct)return;
  const prev=synced,cur=clone(S);synced=cur;let n=0;
  for(const [k,t] of Object.entries(TBL)){
   const pm=new Map(prev[k].map(r=>[r.id,JSON.stringify(r)]));
-  const up=cur[k].filter(r=>pm.get(r.id)!==JSON.stringify(r)).map(r=>({...r,user_id:me.id}));
+  const up=cur[k].filter(r=>pm.get(r.id)!==JSON.stringify(r)).map(r=>({...r,user_id:acct.resto}));
   const ids=new Set(cur[k].map(r=>r.id));
   const del=prev[k].filter(r=>!ids.has(r.id)).map(r=>r.id);
   if(up.length){n++;const {error}=await sb.from(t).upsert(up,{onConflict:'user_id,id'});if(error)throw error}
   if(del.length){n++;const {error}=await sb.from(t).delete().in('id',del);if(error)throw error}
  }
- if(prev.resto!==cur.resto){n++;const {error}=await sb.from('reglages').upsert({user_id:me.id,resto:cur.resto});if(error)throw error}
+ if(prev.resto!==cur.resto){n++;const {error}=await sb.from('reglages').upsert({user_id:acct.resto,resto:cur.resto});if(error)throw error}
  if(n)setSync('Enregistré');
 }
 function save(){
@@ -247,7 +249,7 @@ function save(){
 
 /* annuler */
 const undo=[];let tT;
-function change(msg,fn){undo.push(JSON.stringify(S));if(undo.length>30)undo.shift();fn();render();if(msg)toast(msg)}
+function change(msg,fn){if(ro)return toast('Essai terminé : vos données sont en lecture seule.');undo.push(JSON.stringify(S));if(undo.length>30)undo.shift();fn();render();if(msg)toast(msg)}
 function toast(m){$('tMsg').textContent=m;$('toast').hidden=false;clearTimeout(tT);tT=setTimeout(()=>$('toast').hidden=true,6000)}
 $('tUndo').onclick=()=>{if(undo.length){S=JSON.parse(undo.pop());render()}$('toast').hidden=true};
 
@@ -336,7 +338,7 @@ function rFour(){
  $('resto').value=S.resto;
  $('fourList').innerHTML=S.fours.length?S.fours.map(f=>{const n=S.prods.filter(p=>p.four===f.id).length;return `<div class="item"><div><h3>${esc(f.nom)}</h3><div class="meta">${esc(f.email||'Pas d’e-mail')}${f.tel?' · '+esc(f.tel):''} · ${n} produit${n>1?'s':''}</div></div><button data-act="editFour" data-id="${f.id}">Modifier</button></div>`}).join(''):'<div class="empty">Ajoutez vos fournisseurs pour préparer les bons de commande.</div>';
 }
-$('resto').addEventListener('change',e=>change('Nom du restaurant mis à jour',()=>S.resto=e.target.value.trim()||'Mon restaurant'));
+$('resto').addEventListener('change',e=>{if(acct&&!['patron','gerant'].includes(acct.role))return toast('Seul le patron ou le gérant peut changer le nom.');change('Nom du restaurant mis à jour',()=>S.resto=e.target.value.trim()||'Mon restaurant')});
 
 /* fenêtres d'édition */
 let onSave=null;
@@ -395,9 +397,17 @@ addEventListener('hashchange',()=>{if(me)render()});
 /* ====== connexion ====== */
 function setUser(u){
  me=u;
- $('auth').hidden=!!u;$('app').hidden=!u;$('nav').hidden=!u;$('who').hidden=!u;
- if(u){$('whoMail').textContent=u.email||'';queue=queue.then(load).catch(e=>toast('Impossible de charger : '+e.message))}
- else{S=empty();synced=clone(S)}
+ $('auth').hidden=!!u;$('who').hidden=!u;$('app').hidden=true;$('nav').hidden=true;$('denied').hidden=true;
+ if(u){$('whoMail').textContent=u.email||'';
+  queue=queue.then(async()=>{
+   const {data,error}=await sb.rpc('mon_compte');if(error)throw error;acct=data;
+   const R={patron:'Patron',gerant:'Gérant',cuisine:'Cuisine',salle:'Salle'};$('whoMail').textContent=(u.email||'')+' · '+(R[acct.role]||acct.role);
+   const lk=document.querySelector('.brand a[href="/couts/"]');if(lk)lk.hidden=!['patron','gerant'].includes(acct.role);
+   ro=!acct.actif;const tr=$('trial'),days=Math.ceil((new Date(acct.trial_end)-Date.now())/864e5);
+   if(!acct.abonne){tr.hidden=false;if(ro){tr.style.background='#e2482d';tr.style.color='#fff';tr.textContent='Votre essai gratuit est terminé : vos données restent consultables mais ne peuvent plus être modifiées. Pour continuer, abonnez-vous en écrivant à allanch.vd@gmail.com.'}else tr.textContent=`Essai gratuit : ${days} jour${days>1?'s':''} restant${days>1?'s':''}.`}
+   if(!['patron','gerant','cuisine'].includes(acct.role)){$('denied').hidden=false;return}
+   $('app').hidden=false;$('nav').hidden=false;await load()}).catch(e=>toast('Impossible de charger : '+e.message))}
+ else{acct=null;S=empty();synced=clone(S);$('trial').hidden=true}
 }
 const authErr=t=>$('aErr').textContent=t;
 $('authForm').addEventListener('submit',async e=>{e.preventDefault();authErr('');

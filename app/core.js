@@ -2,7 +2,8 @@
 (()=>{
 const SUPABASE_URL='https://pmbdwbrmzkrlvefxtwvd.supabase.co';
 const SUPABASE_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBtYmR3YnJtemtybHZlZnh0d3ZkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc2MDE1MzUsImV4cCI6MjExMzE3NzUzNX0.1S0SJWZDDK0Lm8pGI0Bp7_RQ9qd2GqHghTIOXXXUoHE';
-const MODS=[['/app/','MiseEnPlace'],['/stock/','Stock'],['/planning/','Planning'],['/couts/','Coûts et marges']];
+const MODS=[['/app/','MiseEnPlace',['patron','gerant','cuisine','salle']],['/stock/','Stock',['patron','gerant','cuisine']],['/planning/','Planning',['patron','gerant','cuisine','salle']],['/couts/','Coûts et marges',['patron','gerant']]];
+const ROLES={patron:'Patron',gerant:'Gérant',cuisine:'Cuisine',salle:'Salle'};
 
 const $=id=>document.getElementById(id);
 const pad=n=>String(n).padStart(2,'0');
@@ -22,7 +23,7 @@ const clone=o=>JSON.parse(JSON.stringify(o));
 const toNum=v=>{const x=parseFloat(String(v??'').replace(',','.'));return isFinite(x)?x:0};
 
 const sb=window.supabase?window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY):null;
-let cfg,S,synced,me=null,queue=Promise.resolve(),tT,onSave=null;
+let cfg,S,synced,me=null,acct=null,ro=false,queue=Promise.resolve(),tT,onSave=null;
 const undo=[];
 
 function empty(){const o={resto:'Mon restaurant'};Object.keys(cfg.tables).forEach(k=>o[k]=[]);return o}
@@ -39,31 +40,32 @@ async function load(){
  S=n;synced=clone(S);undo.length=0;render();setSync('À jour');
 }
 async function pushDiff(){
- if(!me)return;
+ if(!me||!acct)return;
  const prev=synced,cur=clone(S);synced=cur;let n=0;
  for(const [k,t] of Object.entries(cfg.tables)){
   const pm=new Map(prev[k].map(r=>[r.id,JSON.stringify(r)]));
-  const up=cur[k].filter(r=>pm.get(r.id)!==JSON.stringify(r)).map(r=>({...r,user_id:me.id}));
+  const up=cur[k].filter(r=>pm.get(r.id)!==JSON.stringify(r)).map(r=>({...r,user_id:acct.resto}));
   const ids=new Set(cur[k].map(r=>r.id));
   const del=prev[k].filter(r=>!ids.has(r.id)).map(r=>r.id);
   if(up.length){n++;const {error}=await sb.from(t).upsert(up,{onConflict:'user_id,id'});if(error)throw error}
   if(del.length){n++;const {error}=await sb.from(t).delete().in('id',del);if(error)throw error}
  }
- if(prev.resto!==cur.resto){n++;const {error}=await sb.from('reglages').upsert({user_id:me.id,resto:cur.resto});if(error)throw error}
+ if(prev.resto!==cur.resto){n++;const {error}=await sb.from('reglages').upsert({user_id:acct.resto,resto:cur.resto});if(error)throw error}
  if(n)setSync('Enregistré');
 }
 function save(){queue=queue.then(pushDiff).catch(err=>{console.error(err);toast('Erreur d’enregistrement, données rechargées');return load().catch(()=>setSync('Hors ligne'))})}
 
-function change(msg,fn){undo.push(JSON.stringify(S));if(undo.length>30)undo.shift();fn();render();if(msg)toast(msg)}
+function change(msg,fn){if(ro)return toast('Essai terminé : vos données sont en lecture seule.');if(cfg.canWrite&&!cfg.canWrite())return toast('Votre rôle ne permet pas de modifier ces données.');undo.push(JSON.stringify(S));if(undo.length>30)undo.shift();fn();render();if(msg)toast(msg)}
 function toast(m){$('tMsg').textContent=m;$('toast').hidden=false;clearTimeout(tT);tT=setTimeout(()=>$('toast').hidden=true,6000)}
 
-function curTab(){const t=location.hash.slice(1);return (cfg.tabs||[]).some(x=>x[0]===t)?t:(cfg.tabs?.[0]?.[0]||'')}
+const tabs=()=>(cfg.tabs||[]).filter(([id])=>!cfg.tabOk||cfg.tabOk(id));
+function curTab(){const t=location.hash.slice(1),T=tabs();return T.some(x=>x[0]===t)?t:(T[0]?.[0]||'')}
 function render(){
- if(!me)return;
+ if(!me||!acct)return;
  save();
  const cur=curTab();
  if(cfg.tabs){
-  $('tabs').innerHTML=cfg.tabs.map(([id,l])=>{const b=cfg.badge?.(id);return `<a href="#${id}" ${id===cur?'aria-current="page"':''}>${l}${b?`<span class="n">${b}</span>`:''}</a>`}).join('');
+  $('tabs').innerHTML=tabs().map(([id,l])=>{const b=cfg.badge?.(id);return `<a href="#${id}" ${id===cur?'aria-current="page"':''}>${l}${b?`<span class="n">${b}</span>`:''}</a>`}).join('');
   cfg.tabs.forEach(([id])=>{const v=$('v-'+id);if(v)v.hidden=id!==cur});
  }
  if(cfg.stats)$('stats').innerHTML=cfg.stats().map(([v,l,hot])=>`<div class="${hot?'hot':''}"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
@@ -78,8 +80,9 @@ const sel=(l,n,opts,v)=>`<label>${l}<select name="${n}">${opts.map(o=>{const [va
 const btns=del=>`<div class="acts" style="grid-column:1/-1">${del?`<button type="button" data-act="${del}">Supprimer</button>`:''}<span style="flex:1"></span><button type="button" data-core="close">Fermer</button><button class="pri" type="submit">Enregistrer</button></div>`;
 
 function shell(){
- document.body.insertAdjacentHTML('afterbegin',`<header class="hd"><div class="wrap"><div class="top"><div><nav class="mods" aria-label="Modules">${MODS.map(([h,l])=>`<a href="${h}" ${h===cfg.path?'aria-current="page"':''}>${l}</a>`).join('')}</nav><h1>${cfg.title}</h1><p>${cfg.sub}</p></div>
+ document.body.insertAdjacentHTML('afterbegin',`<header class="hd"><div class="wrap"><div class="top"><div><nav class="mods" id="mods" aria-label="Modules">${modLinks()}</nav><h1>${cfg.title}</h1><p>${cfg.sub}</p></div>
 <div class="who" id="who" hidden><span id="whoMail"></span> <span id="sync"></span><button data-core="refresh">Actualiser</button><button data-core="logout">Déconnexion</button></div></div>${cfg.stats?'<div class="stats" id="stats"></div>':''}</div></header>
+<div class="trial" id="trial" hidden></div><section class="auth" id="denied" hidden><h2 style="margin:0">Accès réservé</h2><p class="mut">Votre rôle ne donne pas accès à ce module. Demandez au patron de modifier vos accès si besoin.</p><p><a href="/app/">Retour au tableau de bord</a></p></section>
 ${cfg.tabs?'<nav class="tabs" id="nav" hidden aria-label="Sections"><div class="wrap" id="tabs"></div></nav>':''}
 <section class="auth" id="auth" hidden><h2 style="margin:0">Connexion</h2><p class="mut" style="margin:6px 0 0">Connectez-vous pour accéder à votre restaurant sur tous vos appareils.</p>
 <form id="authForm"><label>E-mail<input id="aMail" type="email" autocomplete="email" required></label><label>Mot de passe<input id="aPass" type="password" autocomplete="current-password" minlength="6" required></label><p class="err" id="aErr" role="alert"></p><button class="pri" type="submit">Se connecter</button><button type="button" data-core="signup">Créer un compte</button><button type="button" class="edit" data-core="forgot">Mot de passe oublié</button><p class="mut" style="font-size:13px;margin:0">En créant un compte, vous acceptez les <a href="/conditions/">conditions d’utilisation</a> et la <a href="/confidentialite/">politique de confidentialité</a>.</p></form></section>`);
@@ -101,6 +104,17 @@ ${cfg.tabs?'<nav class="tabs" id="nav" hidden aria-label="Sections"><div class="
  addEventListener('hashchange',render);
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&me)queue=queue.then(load).catch(()=>setSync('Hors ligne'))});
 }
+const modLinks=()=>MODS.filter(m=>!acct||m[2].includes(acct.role)).map(([h,l])=>`<a href="${h}" ${h===cfg.path?'aria-current="page"':''}>${l}</a>`).join('');
+const can=(t,w)=>{const r=acct?.role;if(r==='patron'||r==='gerant')return true;if(r==='cuisine')return ['produits','fournisseurs','commandes','pertes'].includes(t)||(!w&&['employes','services','plats','reglages'].includes(t));if(r==='salle')return !w&&['employes','services','reglages'].includes(t);return false};
+function applyAcct(){
+ $('mods').innerHTML=modLinks();
+ ro=!acct.actif;document.body.classList.toggle('ro',ro);
+ const days=Math.ceil((new Date(acct.trial_end)-Date.now())/864e5),tr=$('trial');
+ if(!acct.abonne){tr.hidden=false;tr.classList.toggle('fin',ro);tr.textContent=ro?'Votre essai gratuit est terminé : vos données restent consultables mais ne peuvent plus être modifiées. Pour continuer, abonnez-vous en écrivant à allanch.vd@gmail.com.':`Essai gratuit : ${days} jour${days>1?'s':''} restant${days>1?'s':''}.`}else tr.hidden=true;
+ const ok=MODS.find(m=>m[0]===cfg.path)?.[2].includes(acct.role)??true;
+ $('denied').hidden=ok;$('app').hidden=!ok;if($('nav'))$('nav').hidden=!ok;
+ return ok;
+}
 const authErr=t=>$('aErr').textContent=t;
 async function signup(){
  authErr('');const email=$('aMail').value.trim(),password=$('aPass').value;
@@ -111,9 +125,10 @@ async function signup(){
 }
 function setUser(u){
  me=u;
- $('auth').hidden=!!u;$('app').hidden=!u;$('who').hidden=!u;if($('nav'))$('nav').hidden=!u;
- if(u){$('whoMail').textContent=u.email||'';queue=queue.then(load).catch(e=>toast('Impossible de charger : '+e.message))}
- else{S=empty();synced=clone(S)}
+ $('auth').hidden=!!u;$('who').hidden=!u;$('app').hidden=true;if($('nav'))$('nav').hidden=true;$('denied').hidden=true;
+ if(u){$('whoMail').textContent=u.email||'';setSync('Chargement…');
+  queue=queue.then(async()=>{const {data,error}=await sb.rpc('mon_compte');if(error)throw error;acct=data;$('whoMail').textContent=(u.email||'')+' · '+(ROLES[acct.role]||acct.role);if(applyAcct())await load();else setSync('')}).catch(e=>toast('Impossible de charger : '+e.message))}
+ else{acct=null;S=empty();synced=clone(S);$('trial').hidden=true;$('mods').innerHTML=modLinks()}
 }
 async function passwordRecovery(){
  dlg('Nouveau mot de passe',`<label style="grid-column:1/-1">Nouveau mot de passe<input name="pw" type="password" minlength="6" required autocomplete="new-password"></label>`+btns(),
@@ -121,7 +136,7 @@ async function passwordRecovery(){
 }
 
 window.MEP={
- get S(){return S},set S(v){S=v},
+ get S(){return S},set S(v){S=v},get acct(){return acct},get ro(){return ro},can,sb,ROLES,
  $,esc,chf,num,fdate,today,addDays,monday,dayName,uid,toNum,parse,
  change,toast,dlg,close,fld,sel,btns,render,
  start(c){

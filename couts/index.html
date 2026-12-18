@@ -169,6 +169,7 @@ document.addEventListener('click',e=>{
 M.start({path:'/couts/',title:'Prix de revient et marges',sub:'Fiches techniques, marges et plats les plus rentables.',
  tables:{prods:'produits',plats:'plats',ventes:'ventes'},
  tabs:[['fiches','Fiches techniques'],['rentabilite','Rentabilité'],['ventes','Ventes']],
+ canWrite:()=>M.can('plats',true),
  stats:()=>{const P=S().plats,f=P.length?P.reduce((s,p)=>s+fc(p),0)/P.length:0;return [[P.length,'Fiches techniques'],[pct(f),'Coût matière moyen',f>0.35],[chf(P.length?P.reduce((s,p)=>s+marge(p),0)/P.length:0),'Marge moyenne par portion'],[chf(ventes30().reduce((s,v)=>s+(v.ca||0),0)),'Ventes sur 30 jours']]},
  render:cur=>({fiches:rFiches,rentabilite:rRent,ventes:rVentes})[cur]()
 });
