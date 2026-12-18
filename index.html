@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiseEnPlace - Le logiciel de gestion pour restaurants</title>
+<meta name="description" content="Stocks, planning du personnel et coût de revient : gérez votre restaurant simplement avec MiseEnPlace.">
+<style>
+  :root { --vert:#1f5f4a; --creme:#faf6ef; --orange:#e0793a; --noir:#222; --gris:#666; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html { scroll-behavior:smooth; }
+  body { font-family:Arial, Helvetica, sans-serif; color:var(--noir); background:var(--creme); line-height:1.6; }
+  a { color:inherit; text-decoration:none; }
+  .conteneur { max-width:1050px; margin:0 auto; padding:0 20px; }
+  header { background:#fff; position:sticky; top:0; z-index:10; box-shadow:0 1px 6px rgba(0,0,0,.08); }
+  nav { display:flex; justify-content:space-between; align-items:center; padding:14px 20px; max-width:1050px; margin:0 auto; flex-wrap:wrap; gap:10px; }
+  .logo { font-size:1.4rem; font-weight:bold; color:var(--vert); }
+  nav ul { display:flex; gap:22px; list-style:none; flex-wrap:wrap; }
+  nav a:hover { color:var(--orange); }
+  .bouton { display:inline-block; background:var(--orange); color:#fff; padding:12px 26px; border-radius:8px; font-weight:bold; border:none; cursor:pointer; font-size:1rem; }
+  .bouton:hover { background:#c9662a; }
+  .bouton.vert { background:var(--vert); }
+  .hero { background:var(--vert); color:#fff; text-align:center; padding:90px 20px; }
+  .hero h1 { font-size:2.5rem; max-width:760px; margin:0 auto 18px; line-height:1.2; }
+  .hero p { font-size:1.2rem; max-width:620px; margin:0 auto 30px; opacity:.92; }
+  section { padding:70px 0; }
+  section h2 { text-align:center; font-size:2rem; color:var(--vert); margin-bottom:12px; }
+  .sous-titre { text-align:center; color:var(--gris); max-width:600px; margin:0 auto 40px; }
+  .grille { display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:24px; }
+  .carte { background:#fff; padding:28px; border-radius:12px; box-shadow:0 2px 10px rgba(0,0,0,.06); }
+  .carte h3 { color:var(--vert); margin-bottom:10px; }
+  .carte ul { margin:12px 0 0 18px; color:var(--gris); }
+  #fonctions .carte .bouton { margin-top:16px; }
+  .icone { font-size:2.2rem; margin-bottom:10px; }
+  .fond-blanc { background:#fff; }
+  .actions-nav { display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+  .lien-connexion { font-weight:bold; color:var(--vert); padding:10px 4px; }
+  .lien-connexion:hover { color:var(--orange); }
+  footer a { text-decoration:underline; }
+</style>
+</head>
+<body>
+
+<header>
+  <nav>
+    <a href="#accueil" class="logo">MiseEnPlace</a>
+    <ul>
+      <li><a href="#fonctions">Fonctionnalités</a></li>
+      <li><a href="#tarifs">Tarifs</a></li>
+      <li><a href="#faq">Questions</a></li>
+      <li><a href="#contact">Contact</a></li>
+    </ul>
+    <div class="actions-nav"><a href="/app/" class="lien-connexion">Se connecter</a><a href="#contact" class="bouton">Essai gratuit</a></div>
+  </nav>
+</header>
+
+<section class="hero" id="accueil">
+  <h1>Moins de paperasse, plus de temps pour vos clients</h1>
+  <p>Stocks, planning du personnel et marges de vos plats : tout votre restaurant dans un seul outil, simple et pensé par des gens de terrain.</p>
+  <a href="#contact" class="bouton">Essayer gratuitement 14 jours</a>
+</section>
+<section id="fonctions">
+  <div class="conteneur">
+    <h2>Trois outils, un seul logiciel</h2>
+    <p class="sous-titre">Chaque module fonctionne seul, et ils deviennent encore plus puissants ensemble.</p>
+    <div class="grille">
+      <div class="carte">
+        <div class="icone">📦</div>
+        <h3>Stocks et commandes</h3>
+        <p>Ne tombez plus jamais à court d'un produit.</p>
+        <ul>
+          <li>Inventaire rapide depuis le téléphone</li>
+          <li>Alertes quand un produit est bas</li>
+          <li>Bons de commande prêts à envoyer</li>
+          <li>Suivi des pertes</li>
+        </ul>
+        <a href="/stock/" class="bouton vert">Ouvrir le module</a>
+      </div>
+      <div class="carte">
+        <div class="icone">📅</div>
+        <h3>Planning du personnel</h3>
+        <p>Un planning clair, sans prise de tête.</p>
+        <ul>
+          <li>Planning par poste : cuisine, salle, bar</li>
+          <li>Échanges de service validés en un clic</li>
+          <li>Compteur d'heures et alerte heures sup</li>
+          <li>Notification à l'équipe</li>
+        </ul>
+        <a href="/planning/" class="bouton vert">Ouvrir le module</a>
+      </div>
+      <div class="carte">
+        <div class="icone">💶</div>
+        <h3>Coût de revient et marges</h3>
+        <p>Sachez vraiment ce que vous rapporte chaque plat.</p>
+        <ul>
+          <li>Fiches techniques des plats</li>
+          <li>Coût calculé selon le prix des ingrédients</li>
+          <li>Marge et coefficient affichés</li>
+          <li>Classement des plats les plus rentables</li>
+        </ul>
+        <a href="/couts/" class="bouton vert">Ouvrir le module</a>
+      </div>
+    </div>
+  </div>
+</section>
+<section class="fond-blanc" id="tarifs">
+  <div class="conteneur">
+    <h2>Des tarifs simples</h2>
+    <p class="sous-titre">14 jours d'essai gratuit, sans carte bancaire. Résiliable à tout moment.</p>
+    <div class="grille">
+      <div class="carte">
+        <h3>Essentiel</h3>
+        <p style="font-size:2rem;font-weight:bold;">29 CHF<span style="font-size:1rem;font-weight:normal;"> / mois</span></p>
+        <ul>
+          <li>Un module au choix</li>
+          <li>Jusqu'à 10 utilisateurs</li>
+          <li>Support par e-mail</li>
+        </ul>
+        <br><a href="#contact" class="bouton vert">Essayer</a>
+      </div>
+      <div class="carte" style="border:3px solid var(--orange);">
+        <h3>Pro (le plus choisi)</h3>
+        <p style="font-size:2rem;font-weight:bold;">69 CHF<span style="font-size:1rem;font-weight:normal;"> / mois</span></p>
+        <ul>
+          <li>Les trois modules</li>
+          <li>Utilisateurs illimités</li>
+          <li>Support prioritaire</li>
+        </ul>
+        <br><a href="#contact" class="bouton">Essayer</a>
+      </div>
+      <div class="carte">
+        <h3>Groupe</h3>
+        <p style="font-size:2rem;font-weight:bold;">Sur mesure</p>
+        <ul>
+          <li>Plusieurs établissements</li>
+          <li>Tableau de bord global</li>
+          <li>Accompagnement personnalisé</li>
+        </ul>
+        <br><a href="#contact" class="bouton vert">Nous contacter</a>
+      </div>
+    </div>
+  </div>
+</section>
+<section id="faq">
+  <div class="conteneur">
+    <h2>Questions fréquentes</h2>
+    <p class="sous-titre">Tout ce que vous voulez savoir avant de vous lancer.</p>
+    <div class="grille">
+      <div class="carte">
+        <h3>Dois-je installer quelque chose ?</h3>
+        <p>Non. MiseEnPlace fonctionne dans votre navigateur, sur téléphone, tablette ou ordinateur.</p>
+      </div>
+      <div class="carte">
+        <h3>Puis-je essayer avant de payer ?</h3>
+        <p>Oui, 14 jours gratuits, sans carte bancaire et sans engagement.</p>
+      </div>
+      <div class="carte">
+        <h3>Puis-je résilier quand je veux ?</h3>
+        <p>Oui, l'abonnement est mensuel et résiliable à tout moment.</p>
+      </div>
+      <div class="carte">
+        <h3>Mes données sont-elles protégées ?</h3>
+        <p>Vos données restent privées et ne sont jamais revendues.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="fond-blanc" id="contact">
+  <div class="conteneur" style="max-width:600px;">
+    <h2>Demandez votre essai gratuit</h2>
+    <p class="sous-titre">Laissez-nous vos coordonnées, nous vous répondons sous 24 heures.</p>
+    <form action="https://formspree.io/f/meakggdn" method="POST" style="display:grid;gap:14px;">
+      <input type="text" name="nom" placeholder="Votre nom" required style="padding:12px;border:1px solid #ccc;border-radius:8px;font-size:1rem;">
+      <input type="text" name="restaurant" placeholder="Nom du restaurant" style="padding:12px;border:1px solid #ccc;border-radius:8px;font-size:1rem;">
+      <input type="email" name="email" placeholder="Votre e-mail" required style="padding:12px;border:1px solid #ccc;border-radius:8px;font-size:1rem;">
+      <textarea name="message" rows="4" placeholder="Votre message" style="padding:12px;border:1px solid #ccc;border-radius:8px;font-size:1rem;"></textarea>
+      <p style="font-size:.85rem;color:var(--gris);">Vos données servent uniquement à répondre à votre demande. Voir notre <a href="/confidentialite/" style="text-decoration:underline;">politique de confidentialité</a>.</p>
+      <button type="submit" class="bouton">Envoyer</button>
+    </form>
+  </div>
+</section>
+
+<footer style="background:var(--vert);color:#fff;text-align:center;padding:30px 20px;">
+  <p><strong>MiseEnPlace</strong> - Le logiciel des restaurateurs</p>
+  <p style="margin-top:8px;"><a href="/app/">Espace client : se connecter</a></p>
+  <p style="font-size:.9rem;opacity:.8;margin-top:8px;"><a href="/mentions-legales/">Mentions légales</a> · <a href="/conditions/">Conditions d'utilisation</a> · <a href="/confidentialite/">Politique de confidentialité</a></p>
+  <p style="font-size:.85rem;opacity:.7;margin-top:8px;">© 2026 MiseEnPlace. Tous droits réservés.</p>
+</footer>
+
+</body>
+</html>

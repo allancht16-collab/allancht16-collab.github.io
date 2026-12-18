@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiseEnPlace – Planning du personnel</title>
+<meta name="description" content="Planning du personnel du restaurant : services par poste, échanges, compteur d'heures et partage à l'équipe.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;700&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/app/core.css">
+<style>
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+@media(max-width:1000px){.week{grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr))}}
+.day{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:6px}
+.day.now{border-color:var(--acc);border-width:2px}
+.day h3{font-size:16px;display:flex;justify-content:space-between;gap:6px}
+.day h3 span{font:500 13px "Red Hat Text",sans-serif;color:var(--mut)}
+.svc{text-align:left;min-height:44px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);border-left:5px solid var(--c,var(--mut));background:var(--bg);font-size:14px;line-height:1.3}
+.svc b{display:block;font-size:15px}
+.svc.bad{border-color:var(--acc)}
+.add{border-style:dashed;color:var(--mut);font-size:14px}
+.wkbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+.wkbar strong{flex:1 1 220px;font:700 20px "Red Hat Display",sans-serif}
+.wkbar select{width:auto}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:14px;color:var(--mut);margin:0 0 12px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+</style>
+</head>
+<body>
+<main class="wrap" id="app" hidden>
+ <section id="v-semaine" hidden>
+  <div class="wkbar" id="wk1"></div>
+  <div class="legend" id="legend"></div>
+  <div class="week" id="week"></div>
+  <div class="acts" style="margin-top:14px"><button data-act="copyPrev">Copier la semaine précédente</button><button data-act="clearWeek">Vider la semaine</button></div>
+  <p class="sample" style="margin-top:12px">Touchez un service pour le modifier, le supprimer ou l’échanger avec un collègue.</p>
+ </section>
+
+ <section id="v-heures" hidden>
+  <div class="wkbar" id="wk2"></div>
+  <div class="grp"><h3>Heures planifiées et contrat</h3><p class="mut" style="margin:4px 0 0">La barre verte correspond aux heures du contrat, la barre rouge aux heures au-delà. La durée maximale de travail en restauration est en général de 50 heures par semaine : vérifiez la CCNT ou votre convention.</p><div class="bars" id="hBars"></div></div>
+  <div class="list" id="hList"></div>
+ </section>
+
+ <section id="v-equipe" hidden>
+  <div class="bar"><h2>Équipe</h2><button class="pri" data-act="newEmp">+ Employé</button></div>
+  <p class="sample">Données enregistrées dans votre compte.<button data-act="sample">Charger des exemples</button></p>
+  <div class="list" id="empList"></div>
+ </section>
+
+ <section id="v-partager" hidden>
+  <div class="wkbar" id="wk3"></div>
+  <div class="grp">
+   <div class="form"><label>Pour<select id="shWho"></select></label></div>
+   <textarea id="shTxt" readonly aria-label="Planning à envoyer" style="margin-top:12px;min-height:260px"></textarea>
+   <div class="acts"><button class="pri" data-act="copyShare">Copier le texte</button><a id="shWa" href="#" target="_blank" rel="noopener">Envoyer par WhatsApp</a></div>
+   <p class="mut" style="margin:10px 0 0;font-size:14px">L’envoi passe par WhatsApp ou un copier-coller dans votre messagerie : l’application n’envoie pas encore de notifications automatiques.</p>
+  </div>
+ </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="/app/core.js"></script>
+<script>
+{
+const M=MEP,{$,esc,num,fdate,addDays,monday,dayName,uid,toNum}=M;
+const POSTES=['Cuisine','Salle','Bar','Plonge','Autre'];
+const COL={Cuisine:'#e2482d',Salle:'#2e7d5b',Bar:'#7a4fb5',Plonge:'#2f6fae',Autre:'#8a8578'};
+let wk=monday(M.today()),filtre='';
+const S=()=>M.S;
+const emp=id=>S().emps.find(e=>e.id===id);
+const toMin=t=>{const [h,m]=String(t||'0:0').split(':').map(Number);return h*60+(m||0)};
+const dur=s=>{let d=toMin(s.fin)-toMin(s.debut);if(d<=0)d+=1440;return Math.max(0,d-(+s.pause||0))/60};
+const inWeek=(s,w)=>s.date>=w&&s.date<=addDays(w,6);
+const weekSvcs=(w=wk)=>S().svcs.filter(s=>inWeek(s,w));
+const short=d=>fdate(d).slice(0,5);
+const wkLabel=()=>`Semaine du ${short(wk)} au ${fdate(addDays(wk,6))}`;
+const hoursBy=(list)=>{const h={};list.forEach(s=>h[s.emp]=(h[s.emp]||0)+dur(s));return h};
+function overlaps(){const bad=new Set();const L=weekSvcs();
+ L.forEach(a=>L.forEach(b=>{if(a!==b&&a.emp===b.emp&&a.date===b.date){const a1=toMin(a.debut),a2=a1+dur(a)*60+(+a.pause||0),b1=toMin(b.debut);const b2=b1+dur(b)*60+(+b.pause||0);if(a1<b2&&b1<a2){bad.add(a.id);bad.add(b.id)}}}));return bad}
+const overtime=()=>{const h=hoursBy(weekSvcs());return S().emps.filter(e=>(h[e.id]||0)>e.contrat+0.01)};
+
+function wkBar(id){$(id).innerHTML=`<button data-act="prevWk" aria-label="Semaine précédente">‹</button><strong>${wkLabel()}</strong><button data-act="nextWk" aria-label="Semaine suivante">›</button><button data-act="thisWk">Cette semaine</button>${id==='wk1'?`<select id="filtre" aria-label="Filtrer par poste"><option value="">Tous les postes</option>${POSTES.map(p=>`<option ${p===filtre?'selected':''}>${p}</option>`).join('')}</select><button class="pri" data-act="newSvc">+ Service</button>`:''}`}
+
+function rSemaine(){
+ wkBar('wk1');
+ $('legend').innerHTML=POSTES.map(p=>`<span><i style="background:${COL[p]}"></i>${p}</span>`).join('');
+ const bad=overlaps(),t=M.today();
+ $('week').innerHTML=[0,1,2,3,4,5,6].map(i=>{const d=addDays(wk,i);
+  const L=S().svcs.filter(s=>s.date===d&&(!filtre||s.poste===filtre)).sort((a,b)=>a.debut.localeCompare(b.debut));
+  const tot=L.reduce((x,s)=>x+dur(s),0);
+  return `<div class="day ${d===t?'now':''}"><h3>${dayName(d)} ${short(d)}<span>${tot?num(tot,1)+' h':''}</span></h3>
+  ${L.map(s=>{const e=emp(s.emp);return `<button class="svc ${bad.has(s.id)?'bad':''}" style="--c:${COL[s.poste]||COL.Autre}" data-act="editSvc" data-id="${s.id}"><b>${esc(s.debut)}–${esc(s.fin)}</b>${esc(e?e.nom:'Employé supprimé')} · ${esc(s.poste||'')}${bad.has(s.id)?'<span class="badge">Chevauchement</span>':''}${s.note?`<br><span class="mut">${esc(s.note)}</span>`:''}</button>`}).join('')}
+  <button class="add" data-act="newSvc" data-date="${d}">+ Ajouter</button></div>`}).join('');
+}
+
+function rHeures(){
+ wkBar('wk2');
+ const h=hoursBy(weekSvcs());
+ const m0=wk.slice(0,7),mh=hoursBy(S().svcs.filter(s=>s.date.startsWith(m0)));
+ const E=S().emps.slice().sort((a,b)=>(h[b.id]||0)-(h[a.id]||0));
+ const mx=Math.max(1,...E.map(e=>Math.max(h[e.id]||0,e.contrat)));
+ $('hBars').innerHTML=E.length?E.map(e=>{const x=h[e.id]||0,base=Math.min(x,e.contrat),sup=Math.max(0,x-e.contrat);
+  return `<div class="brow"><span>${esc(e.nom)}</span><span style="display:flex;gap:2px"><i class="ok" style="width:${base/mx*100}%"></i>${sup?`<i style="width:${sup/mx*100}%"></i>`:''}</span><b>${num(x,1)} / ${num(e.contrat,1)} h</b></div>`}).join(''):'<p class="mut">Ajoutez votre équipe dans l’onglet Équipe.</p>';
+ $('hList').innerHTML=E.map(e=>{const x=h[e.id]||0,sup=x-e.contrat;
+  const tags=(sup>0.01?`<span class="badge">+${num(sup,1)} h sup.</span>`:'')+(x>50?'<span class="badge">Plus de 50 h</span>':'')+(sup<=0.01&&x>0?'<span class="badge ok">Dans le contrat</span>':'');
+  return `<div class="item ${sup>0.01?'low':''}"><div><h3>${esc(e.nom)}${tags}</h3><div class="meta">${esc(e.poste)} · contrat ${num(e.contrat,1)} h/sem. · ${weekSvcs().filter(s=>s.emp===e.id).length} services cette semaine · ${num(mh[e.id]||0,1)} h depuis le début du mois</div></div></div>`}).join('');
+}
+
+function rEquipe(){
+ const h=hoursBy(weekSvcs());
+ $('empList').innerHTML=S().emps.length?S().emps.slice().sort((a,b)=>a.poste.localeCompare(b.poste)||a.nom.localeCompare(b.nom)).map(e=>`<div class="item"><div><h3><span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${COL[e.poste]||COL.Autre};margin-right:8px"></span>${esc(e.nom)}</h3><div class="meta">${esc(e.poste)} · ${num(e.contrat,1)} h/sem.${e.tel?' · '+esc(e.tel):''} · ${num(h[e.id]||0,1)} h cette semaine</div></div><button data-act="editEmp" data-id="${e.id}">Modifier</button></div>`).join(''):'<div class="empty">Ajoutez les membres de votre équipe pour commencer le planning.</div>';
+}
+
+function shareText(who){
+ const L=weekSvcs().slice().sort((a,b)=>a.date.localeCompare(b.date)||a.debut.localeCompare(b.debut));
+ if(who){const e=emp(who),mine=L.filter(s=>s.emp===who),tot=mine.reduce((x,s)=>x+dur(s),0);
+  return `Bonjour ${e.nom.split(' ')[0]},\n\nVoici ton planning de la semaine du ${short(wk)} au ${fdate(addDays(wk,6))} :\n\n${mine.length?mine.map(s=>`${dayName(s.date)} ${short(s.date)} : ${s.debut}–${s.fin} (${s.poste})${s.note?' – '+s.note:''}`).join('\n'):'Pas de service prévu.'}\n\nTotal : ${num(tot,1)} h\n\n${S().resto}`}
+ const days=[0,1,2,3,4,5,6].map(i=>addDays(wk,i));
+ return `Planning ${S().resto}\n${wkLabel()}\n\n${days.map(d=>{const x=L.filter(s=>s.date===d);return `${dayName(d)} ${short(d)}\n${x.length?x.map(s=>`- ${emp(s.emp)?.nom||'?'} (${s.poste}) ${s.debut}–${s.fin}`).join('\n'):'- Fermé / personne'}`}).join('\n\n')}`;
+}
+function rPartager(){
+ wkBar('wk3');
+ const w=$('shWho'),v=w.value;
+ w.innerHTML='<option value="">Toute l’équipe</option>'+S().emps.map(e=>`<option value="${e.id}" ${e.id===v?'selected':''}>${esc(e.nom)}</option>`).join('');
+ const txt=shareText(w.value);$('shTxt').value=txt;
+ const e=emp(w.value);let tel=(e?.tel||'').replace(/[^\d+]/g,'');if(tel.startsWith('+'))tel=tel.slice(1);else if(tel.startsWith('00'))tel=tel.slice(2);else if(tel.startsWith('0'))tel='41'+tel.slice(1);
+ $('shWa').href=`https://wa.me/${tel}?text=${encodeURIComponent(txt)}`;
+}
+
+function svcForm(s,date){
+ if(!S().emps.length){M.toast('Ajoutez d’abord un employé');location.hash='equipe';return}
+ const ed=!!s;
+ s=s||{emp:S().emps[0].id,date:date||(wk<=M.today()&&M.today()<=addDays(wk,6)?M.today():wk),debut:'09:00',fin:'14:30',pause:30,poste:'',note:''};
+ const others=ed?weekSvcs().filter(x=>x.id!==s.id&&x.emp!==s.emp&&x.poste===s.poste).sort((a,b)=>a.date.localeCompare(b.date)||a.debut.localeCompare(b.debut)):[];
+ M.dlg(ed?'Modifier le service':'Nouveau service',
+  M.sel('Employé','emp',S().emps.map(e=>[e.id,e.nom+' ('+e.poste+')']),s.emp)+M.fld('Date','date',s.date,'date','required')+M.fld('Début','debut',s.debut,'time','required')+M.fld('Fin','fin',s.fin,'time','required')+M.fld('Pause (minutes)','pause',s.pause,'number','min="0" step="5"')+
+  M.sel('Poste','poste',[['','Poste de l’employé'],...POSTES],s.poste&&ed?s.poste:'')+M.fld('Note','note',s.note||'','text','placeholder="Facultatif"')+
+  (others.length?`<label style="grid-column:1/-1">Échanger avec<select name="swap"><option value="">Pas d’échange</option>${others.map(o=>`<option value="${o.id}">${dayName(o.date)} ${short(o.date)} ${o.debut}–${o.fin} · ${esc(emp(o.emp)?.nom||'?')}</option>`).join('')}</select></label>`:'')+
+  M.btns(ed&&'delSvc'),
+  d=>{const v={emp:d.emp,date:d.date,debut:d.debut,fin:d.fin,pause:Math.max(0,Math.round(toNum(d.pause))),poste:d.poste||emp(d.emp)?.poste||'Autre',note:d.note.trim()};
+   if(!v.date||!v.debut||!v.fin)return M.toast('Date et horaires obligatoires');
+   if(d.swap){const o=S().svcs.find(x=>x.id===d.swap);M.change('Services échangés',()=>{const me=S().svcs.find(x=>x.id===s.id);Object.assign(me,v);const t=me.emp;me.emp=o.emp;o.emp=t});return}
+   M.change(ed?'Service modifié':'Service ajouté',()=>ed?Object.assign(S().svcs.find(x=>x.id===s.id),v):S().svcs.push({id:uid(),...v}))});
+ editing=s.id||null;
+}
+let editing=null,editEmp=null;
+function empForm(e){
+ editEmp=e?.id||null;e=e||{nom:'',poste:'Cuisine',contrat:42,tel:''};
+ M.dlg(editEmp?'Modifier l’employé':'Nouvel employé',M.fld('Nom et prénom','nom',e.nom,'text','required')+M.sel('Poste','poste',POSTES,e.poste)+M.fld('Heures du contrat par semaine','contrat',e.contrat,'number','min="0" step="0.5"')+M.fld('Téléphone (pour WhatsApp)','tel',e.tel||'','tel')+M.btns(editEmp&&'delEmp'),
+  d=>{const v={nom:d.nom.trim(),poste:d.poste,contrat:toNum(d.contrat),tel:d.tel.trim()};if(!v.nom)return;
+   M.change(editEmp?`${v.nom} modifié`:`${v.nom} ajouté`,()=>editEmp?Object.assign(emp(editEmp),v):S().emps.push({id:uid(),...v}))});
+}
+
+function sample(){
+ const E=[['e1','Marie Rochat','Cuisine',42,'079 000 00 11'],['e2','Luca Bernasconi','Cuisine',42,'079 000 00 12'],['e3','Sofia Meier','Salle',42,'079 000 00 13'],['e4','Jonas Favre','Salle',25,'079 000 00 14'],['e5','Léa Morel','Bar',30,'079 000 00 15']].map(([id,nom,poste,contrat,tel])=>({id,nom,poste,contrat,tel}));
+ const P={e1:[[1,2,3,4,5],[['09:00','14:30',30],['17:30','22:00',0]]],e2:[[2,3,4,5,6],[['10:00','14:30',30],['18:00','22:00',0]]],e3:[[1,2,3,4,5],[['11:00','14:30',0],['18:00','22:30',0]]],e4:[[4,5,6],[['17:30','23:30',0]]],e5:[[3,4,5,6],[['17:00','00:30',30]]]};
+ const sv=[];E.forEach(e=>{const [days,sh]=P[e.id];days.forEach(i=>sh.forEach(([a,b,p])=>sv.push({id:uid(),emp:e.id,date:addDays(wk,i),debut:a,fin:b,pause:p,poste:e.poste,note:''})))});
+ sv.push({id:uid(),emp:'e4',date:addDays(wk,6),debut:'11:00',fin:'15:00',pause:0,poste:'Salle',note:'Brunch'});
+ M.change('Exemples chargés',()=>{const ids=new Set(S().emps.map(e=>e.id));S().emps.push(...E.filter(e=>!ids.has(e.id)));S().svcs.push(...sv)});
+}
+
+document.addEventListener('change',e=>{if(e.target.id==='filtre'){filtre=e.target.value;rSemaine()}if(e.target.id==='shWho')rPartager()});
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,id=b.dataset.id;
+ if(a==='prevWk'){wk=addDays(wk,-7);M.render()}
+ else if(a==='nextWk'){wk=addDays(wk,7);M.render()}
+ else if(a==='thisWk'){wk=monday(M.today());M.render()}
+ else if(a==='newSvc')svcForm(null,b.dataset.date);
+ else if(a==='editSvc')svcForm(S().svcs.find(s=>s.id===id));
+ else if(a==='delSvc'){const x=editing;M.close();M.change('Service supprimé',()=>M.S.svcs=S().svcs.filter(s=>s.id!==x))}
+ else if(a==='newEmp')empForm();
+ else if(a==='editEmp')empForm(emp(id));
+ else if(a==='delEmp'){const x=editEmp,n=emp(x).nom;M.close();M.change(`${n} supprimé avec ses services`,()=>{M.S.emps=S().emps.filter(e=>e.id!==x);M.S.svcs=S().svcs.filter(s=>s.emp!==x)})}
+ else if(a==='copyPrev'){const prev=weekSvcs(addDays(wk,-7));if(!prev.length)return M.toast('La semaine précédente est vide');
+  M.change(`${prev.length} services copiés`,()=>S().svcs.push(...prev.map(s=>({...s,id:uid(),date:addDays(s.date,7)}))))}
+ else if(a==='clearWeek'){const n=weekSvcs().length;if(!n)return;M.change(`${n} services supprimés`,()=>M.S.svcs=S().svcs.filter(s=>!inWeek(s,wk)))}
+ else if(a==='sample')sample();
+ else if(a==='copyShare'){const t=$('shTxt');navigator.clipboard?.writeText(t.value).then(()=>M.toast('Planning copié'),()=>{t.select();M.toast('Texte sélectionné, copiez-le manuellement')})??(t.select(),M.toast('Texte sélectionné, copiez-le manuellement'))}
+});
+
+M.start({path:'/planning/',title:'Planning du personnel',sub:'Services par poste, échanges et compteur d’heures.',
+ tables:{emps:'employes',svcs:'services'},
+ tabs:[['semaine','Semaine'],['heures','Heures'],['equipe','Équipe'],['partager','Partager']],
+ badge:id=>id==='heures'?overtime().length:0,
+ stats:()=>{const L=weekSvcs(),h=L.reduce((x,s)=>x+dur(s),0),o=overtime().length;return [[num(h,1)+' h','Heures planifiées cette semaine'],[L.length,'Services cette semaine'],[o,'Employés en heures sup.',o>0],[S().emps.length,'Employés']]},
+ render:cur=>({semaine:rSemaine,heures:rHeures,equipe:rEquipe,partager:rPartager})[cur]()
+});
+}
+</script>
+</body>
+</html>

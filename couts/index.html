@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiseEnPlace – Prix de revient et marges</title>
+<meta name="description" content="Fiches techniques des plats reliées aux prix du stock, marges, coefficients, classement de rentabilité et ventes qui déduisent le stock.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;700&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/app/core.css">
+<style>
+.nums{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin-top:4px}
+.nums b{font-weight:700}
+.ln{display:grid;grid-template-columns:minmax(0,1fr) 90px 80px 44px;gap:6px;margin-bottom:6px}
+.ln button{padding:0}
+#pv{grid-column:1/-1;margin:0;font-weight:600}
+@media(max-width:560px){.ln{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px}.ln .lp{grid-column:1/-1}}
+.sale{display:grid;grid-template-columns:minmax(0,1fr) 100px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.sale input{text-align:center;font-weight:600}
+.tip{font-size:14px;color:var(--mut);margin:6px 0 0}
+</style>
+</head>
+<body>
+<main class="wrap" id="app" hidden>
+ <section id="v-fiches" hidden>
+  <div class="bar"><input id="q" type="search" placeholder="Rechercher un plat" aria-label="Rechercher un plat"><select id="cat" aria-label="Catégorie"></select><button class="pri" data-act="newPlat">+ Fiche technique</button></div>
+  <p class="sample">Les prix des ingrédients viennent de votre module Stock.<button data-act="sample">Charger des exemples</button></p>
+  <div class="list" id="platList"></div>
+ </section>
+
+ <section id="v-rentabilite" hidden>
+  <div class="grp"><h3>Marge par portion</h3><p class="tip">Marge brute = prix de vente hors TVA − coût des ingrédients. Repère courant en restauration : coût matière autour de 25 à 35 % du prix hors TVA.</p><div class="bars" id="rBars"></div></div>
+  <div class="grp"><h3>Marge réalisée sur 30 jours</h3><p class="tip">Selon les ventes enregistrées dans l’onglet Ventes.</p><div class="bars" id="r30"></div></div>
+ </section>
+
+ <section id="v-ventes" hidden>
+  <div class="grp">
+   <h3>Enregistrer les ventes</h3>
+   <p class="tip">Les ingrédients des plats vendus sont déduits automatiquement de votre stock.</p>
+   <div class="form" style="margin-top:10px"><label>Date<input id="vDate" type="date"></label></div>
+   <div id="vList" style="margin-top:8px"></div>
+   <div class="acts"><b id="vTot" style="flex:1"></b><button class="pri" data-act="saveSales">Enregistrer et déduire du stock</button></div>
+  </div>
+  <h2>Historique</h2>
+  <div class="list" id="vHist"></div>
+ </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="/app/core.js"></script>
+<script>
+{
+const M=MEP,{$,esc,chf,num,fdate,addDays,uid,toNum}=M;
+const S=()=>M.S;
+const CONV={kg:{kg:1,g:0.001},g:{g:1,kg:1000},L:{L:1,dl:0.1,cl:0.01,ml:0.001}};
+const prod=id=>S().prods.find(p=>p.id===id);
+const plat=id=>S().plats.find(p=>p.id===id);
+const units=p=>p?Object.keys(CONV[p.unite]||{[p.unite]:1}):['kg'];
+const factor=(p,u)=>(CONV[p.unite]||{})[u]??1;
+const lineCost=l=>{const p=prod(l.pid);return p?toNum(l.qte)*factor(p,l.u)*p.prix:0};
+const cost=x=>(x.lignes||[]).reduce((s,l)=>s+lineCost(l),0)/Math.max(1,x.portions||1);
+const ht=x=>x.prix/(1+(x.tva??8.1)/100);
+const marge=x=>ht(x)-cost(x);
+const fc=x=>ht(x)?cost(x)/ht(x):0;
+const pct=v=>num(v*100,1)+' %';
+const missing=x=>(x.lignes||[]).some(l=>!prod(l.pid));
+const ventes30=()=>{const lim=addDays(M.today(),-29);return S().ventes.filter(v=>v.date>=lim)};
+const sold=()=>{const n={};ventes30().forEach(v=>(v.lignes?.plats||[]).forEach(l=>n[l.plat]=(n[l.plat]||0)+l.n));return n};
+let editId=null;
+const draft={};
+
+function rFiches(){
+ const cats=[...new Set(S().plats.map(p=>p.cat||'Divers'))].sort(),sel=$('cat'),cv=sel.value;
+ sel.innerHTML='<option value="">Toutes catégories</option>'+cats.map(c=>`<option ${c===cv?'selected':''}>${esc(c)}</option>`).join('');
+ const q=$('q').value.trim().toLowerCase();
+ const L=S().plats.filter(p=>(!q||p.nom.toLowerCase().includes(q))&&(!sel.value||(p.cat||'Divers')===sel.value)).sort((a,b)=>(a.cat||'').localeCompare(b.cat||'')||a.nom.localeCompare(b.nom));
+ $('platList').innerHTML=L.length?L.map(p=>{const c=cost(p),f=fc(p),hi=f>0.35;
+  return `<div class="item ${hi?'low':''}"><div><h3>${esc(p.nom)}${hi?'<span class="badge">Coût matière élevé</span>':''}${missing(p)?'<span class="badge">Ingrédient supprimé du stock</span>':''}</h3>
+  <div class="meta">${esc(p.cat||'Divers')} · ${(p.lignes||[]).length} ingrédient${(p.lignes||[]).length>1?'s':''}${p.portions>1?' · '+p.portions+' portions':''}</div>
+  <div class="nums"><span>Prix <b>${chf(p.prix)}</b> TTC</span><span>Coût <b>${chf(c)}</b></span><span>Marge <b>${chf(marge(p))}</b></span><span>Coef. <b>${c?num(ht(p)/c,2):'–'}</b></span><span>Coût matière <b>${pct(f)}</b></span></div></div>
+  <button data-act="editPlat" data-id="${p.id}">Modifier</button></div>`}).join(''):`<div class="empty">${S().plats.length?'Aucun plat ne correspond.':'Créez votre première fiche technique : choisissez les ingrédients de votre stock et leurs quantités.'}</div>`;
+}
+
+function rRent(){
+ const L=S().plats.slice().sort((a,b)=>marge(b)-marge(a));
+ const mx=Math.max(1,...L.map(marge));
+ $('rBars').innerHTML=L.length?L.map(p=>`<div class="brow"><span>${esc(p.nom)}</span><i class="${fc(p)>0.35?'':'ok'}" style="width:${Math.max(0,marge(p))/mx*100}%"></i><b>${chf(marge(p))} · ${pct(fc(p))}</b></div>`).join(''):'<p class="mut">Aucune fiche technique.</p>';
+ const n=sold(),R=Object.entries(n).map(([id,k])=>[plat(id),k]).filter(x=>x[0]).map(([p,k])=>[p,k,k*marge(p)]).sort((a,b)=>b[2]-a[2]);
+ const m2=Math.max(1,...R.map(r=>r[2]));
+ $('r30').innerHTML=R.length?R.map(([p,k,t])=>`<div class="brow"><span>${esc(p.nom)} <span class="mut">×${k}</span></span><i class="ok" style="width:${Math.max(0,t)/m2*100}%"></i><b>${chf(t)}</b></div>`).join(''):'<p class="mut" style="margin:0">Aucune vente enregistrée ces 30 derniers jours.</p>';
+}
+
+function rVentes(){
+ if(!$('vDate').value)$('vDate').value=M.today();
+ const P=S().plats.slice().sort((a,b)=>a.nom.localeCompare(b.nom));
+ $('vList').innerHTML=P.length?P.map(p=>`<div class="sale"><label for="n-${p.id}"><b>${esc(p.nom)}</b> <span class="mut">${chf(p.prix)}</span></label><input id="n-${p.id}" type="number" min="0" step="1" inputmode="numeric" data-n="${p.id}" value="${draft[p.id]||''}" placeholder="0"></div>`).join(''):'<p class="mut">Créez d’abord vos fiches techniques.</p>';
+ vTotal();
+ const H=S().ventes.slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,30);
+ $('vHist').innerHTML=H.length?H.map(v=>{const pl=v.lignes?.plats||[],k=pl.reduce((s,l)=>s+l.n,0);const caht=pl.reduce((s,l)=>s+l.n*l.prix/(1+(l.tva??8.1)/100),0);
+  return `<div class="item"><div><h3>${fdate(v.date)} <span class="mut" style="font:500 16px 'Red Hat Text',sans-serif">${k} plat${k>1?'s':''}</span></h3><div class="meta">${pl.map(l=>`${l.n}× ${esc(l.nom)}`).join(' · ')}</div><div class="nums"><span>Chiffre d’affaires <b>${chf(v.ca)}</b> TTC</span><span>Coût matière <b>${chf(v.cout)}</b></span><span>Marge brute <b>${chf(caht-v.cout)}</b></span></div></div><button class="edit" data-act="delVente" data-id="${v.id}">Supprimer</button></div>`}).join(''):'<div class="empty">Aucune vente enregistrée.</div>';
+}
+function vTotal(){let ca=0,c=0;Object.entries(draft).forEach(([id,n])=>{const p=plat(id);if(p&&n>0){ca+=n*p.prix;c+=n*cost(p)}});$('vTot').textContent=ca?`Total ${chf(ca)} · coût matière ${chf(c)}`:''}
+
+/* fiche technique */
+const prodOpts=sel=>{const P=S().prods.slice().sort((a,b)=>a.nom.localeCompare(b.nom));return P.map(p=>`<option value="${p.id}" ${p.id===sel?'selected':''}>${esc(p.nom)} (${chf(p.prix)}/${esc(p.unite)})</option>`).join('')};
+const unitOpts=(p,u)=>units(p).map(x=>`<option ${x===u?'selected':''}>${x}</option>`).join('');
+const row=l=>{const p=prod(l.pid)||S().prods[0];return `<div class="ln"><select name="pid" class="lp" aria-label="Ingrédient">${prodOpts(p?.id)}</select><input name="qte" type="number" step="any" min="0" inputmode="decimal" value="${esc(l.qte??'')}" aria-label="Quantité"><select name="u" aria-label="Unité">${unitOpts(p,l.u)}</select><button type="button" data-act="rmLine" aria-label="Retirer l’ingrédient">×</button></div>`};
+function platForm(x){
+ if(!S().prods.length){M.toast('Ajoutez d’abord des produits dans le module Stock');return}
+ editId=x?.id||null;x=x||{nom:'',cat:'',prix:0,portions:1,tva:8.1,lignes:[]};
+ const lig=(x.lignes||[]).filter(l=>prod(l.pid));
+ M.dlg(editId?'Modifier la fiche technique':'Nouvelle fiche technique',
+  M.fld('Nom du plat','nom',x.nom,'text','required')+M.fld('Catégorie','cat',x.cat||'','text','placeholder="Entrée, plat, dessert…"')+M.fld('Prix de vente TTC (CHF)','prix',x.prix,'number','step="0.10" min="0"')+M.fld('Nombre de portions','portions',x.portions,'number','min="1" step="1"')+M.fld('TVA (%)','tva',x.tva??8.1,'number','step="0.1" min="0"')+
+  `<div id="lines" style="grid-column:1/-1"><b style="display:block;margin:6px 0">Ingrédients (pour toute la recette)</b>${(lig.length?lig:[{}]).map(row).join('')}</div><div style="grid-column:1/-1"><button type="button" data-act="addLine">+ Ingrédient</button></div><p id="pv"></p>`+M.btns(editId&&'delPlat'),
+  (d,fd)=>{const pid=fd.getAll('pid'),q=fd.getAll('qte'),u=fd.getAll('u');
+   const lignes=pid.map((p,i)=>({pid:p,qte:toNum(q[i]),u:u[i]})).filter(l=>l.pid&&l.qte>0);
+   const v={nom:d.nom.trim(),cat:d.cat.trim()||'Divers',prix:toNum(d.prix),portions:Math.max(1,Math.round(toNum(d.portions))),tva:toNum(d.tva),lignes};
+   if(!v.nom)return;
+   M.change(editId?`${v.nom} modifié`:`${v.nom} ajouté`,()=>editId?Object.assign(plat(editId),v):S().plats.push({id:uid(),...v}))});
+ preview();
+}
+function preview(){const f=$('dF'),pv=$('pv');if(!pv)return;const fd=new FormData(f);
+ const x={prix:toNum(fd.get('prix')),portions:Math.max(1,toNum(fd.get('portions'))),tva:toNum(fd.get('tva')),lignes:fd.getAll('pid').map((p,i)=>({pid:p,qte:fd.getAll('qte')[i],u:fd.getAll('u')[i]}))};
+ const c=cost(x);pv.textContent=`Coût par portion ${chf(c)} · marge ${chf(ht(x)-c)} · coût matière ${pct(ht(x)?c/ht(x):0)}`;
+}
+document.addEventListener('input',e=>{if(e.target.closest('#dF'))preview();if(e.target.dataset.n){draft[e.target.dataset.n]=Math.max(0,Math.round(toNum(e.target.value)));vTotal()}});
+document.addEventListener('change',e=>{if(e.target.classList.contains('lp')){const p=prod(e.target.value);e.target.parentNode.querySelector('[name=u]').innerHTML=unitOpts(p);preview()}});
+['q','cat'].forEach(id=>$(id).addEventListener('input',rFiches));
+
+function sample(){
+ const P=[['Farine T55','Épicerie','kg',12,10,1.4,'f1'],["Huile d'olive",'Épicerie','L',3,5,9.8,'f6'],['Beurre','Crèmerie','kg',4,3,11.5,'f2'],['Crème 35 %','Crèmerie','L',2,4,6.2,'f2'],['Œufs','Crèmerie','pièce',60,90,0.45,'f2'],['Gruyère AOP','Crèmerie','kg',3.5,2,24,'f2'],['Pommes de terre','Légumes','kg',25,20,1.6,'f3'],['Oignons','Légumes','kg',4,8,2.1,'f3'],['Tomates','Légumes','kg',6,5,4.8,'f3'],['Persil','Herbes','botte',1,4,1.9,'f3'],['Filet de bœuf','Viandes','kg',2.2,3,68,'f4'],['Poulet fermier','Viandes','kg',6,4,18.5,'f4'],['Chasselas','Boissons','bouteille',18,12,11,'f5'],['Eau minérale','Boissons','carton',2,3,9,'f5']].map(([nom,cat,unite,qte,seuil,prix,four],i)=>({id:'p'+i,nom,cat,unite,qte,seuil,prix,four}));
+ const L=(...a)=>a.map(([pid,qte,u])=>({pid,qte,u}));
+ const F=[['Rösti au Gruyère','Plats',26,1,L(['p6',300,'g'],['p5',60,'g'],['p2',20,'g'],['p7',50,'g'],['p4',1,'pièce'])],
+  ['Filet de bœuf, pommes sautées','Plats',54,1,L(['p10',200,'g'],['p6',250,'g'],['p2',25,'g'],['p9',0.1,'botte'])],
+  ['Poulet fermier à la crème','Plats',36,4,L(['p11',1.4,'kg'],['p3',4,'dl'],['p7',200,'g'],['p6',800,'g'],['p2',40,'g'])],
+  ['Salade de tomates','Entrées',14,1,L(['p8',250,'g'],['p1',2,'cl'],['p7',30,'g'],['p9',0.1,'botte'])],
+  ['Verre de Chasselas 1 dl','Boissons',6.5,1,L(['p12',0.133,'bouteille'])]].map(([nom,cat,prix,portions,lignes])=>({id:uid(),nom,cat,prix,portions,tva:8.1,lignes}));
+ M.change('Exemples chargés',()=>{const ids=new Set(S().prods.map(p=>p.id));S().prods.push(...P.filter(p=>!ids.has(p.id)));S().plats.push(...F)});
+}
+
+function saveSales(){
+ const date=$('vDate').value||M.today();
+ const pl=Object.entries(draft).filter(([id,n])=>n>0&&plat(id)).map(([id,n])=>{const p=plat(id);return {plat:id,nom:p.nom,n,prix:p.prix,tva:p.tva??8.1,cout:cost(p)}});
+ if(!pl.length)return M.toast('Indiquez au moins un plat vendu');
+ const ded={};pl.forEach(l=>{const p=plat(l.plat);(p.lignes||[]).forEach(g=>{const pr=prod(g.pid);if(pr)ded[g.pid]=(ded[g.pid]||0)+toNum(g.qte)*factor(pr,g.u)/Math.max(1,p.portions)*l.n})});
+ const deduc=Object.entries(ded).map(([pid,q])=>{const p=prod(pid);const real=Math.min(p.qte,q);return {pid,q:Math.round(real*1000)/1000}});
+ const before=new Set(S().prods.filter(p=>p.qte<=p.seuil).map(p=>p.id));
+ M.change('Ventes enregistrées, stock mis à jour',()=>{
+  deduc.forEach(d=>{const p=prod(d.pid);p.qte=Math.max(0,Math.round((p.qte-d.q)*1000)/1000)});
+  S().ventes.push({id:uid(),date,lignes:{plats:pl,deduc},ca:pl.reduce((s,l)=>s+l.n*l.prix,0),cout:pl.reduce((s,l)=>s+l.n*l.cout,0)});
+  Object.keys(draft).forEach(k=>delete draft[k]);
+ });
+ const nb=S().prods.filter(p=>p.qte<=p.seuil&&!before.has(p.id)).length;
+ if(nb)setTimeout(()=>M.toast(`${nb} produit${nb>1?'s passent':' passe'} en stock bas : voir le module Stock`),1500);
+}
+
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,id=b.dataset.id;
+ if(a==='newPlat')platForm();
+ else if(a==='editPlat')platForm(plat(id));
+ else if(a==='delPlat'){const x=editId,n=plat(x).nom;M.close();M.change(`${n} supprimé`,()=>M.S.plats=S().plats.filter(p=>p.id!==x))}
+ else if(a==='addLine'){$('lines').insertAdjacentHTML('beforeend',row({}));preview()}
+ else if(a==='rmLine'){b.parentNode.remove();preview()}
+ else if(a==='sample')sample();
+ else if(a==='saveSales')saveSales();
+ else if(a==='delVente'){M.change('Vente supprimée, stock rétabli',()=>{const v=S().ventes.find(x=>x.id===id);(v.lignes?.deduc||[]).forEach(d=>{const p=prod(d.pid);if(p)p.qte=Math.round((p.qte+d.q)*1000)/1000});M.S.ventes=S().ventes.filter(x=>x!==v)})}
+});
+
+M.start({path:'/couts/',title:'Prix de revient et marges',sub:'Fiches techniques, marges et plats les plus rentables.',
+ tables:{prods:'produits',plats:'plats',ventes:'ventes'},
+ tabs:[['fiches','Fiches techniques'],['rentabilite','Rentabilité'],['ventes','Ventes']],
+ stats:()=>{const P=S().plats,f=P.length?P.reduce((s,p)=>s+fc(p),0)/P.length:0;return [[P.length,'Fiches techniques'],[pct(f),'Coût matière moyen',f>0.35],[chf(P.length?P.reduce((s,p)=>s+marge(p),0)/P.length:0),'Marge moyenne par portion'],[chf(ventes30().reduce((s,v)=>s+(v.ca||0),0)),'Ventes sur 30 jours']]},
+ render:cur=>({fiches:rFiches,rentabilite:rRent,ventes:rVentes})[cur]()
+});
+}
+</script>
+</body>
+</html>
