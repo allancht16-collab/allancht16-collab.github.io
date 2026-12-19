@@ -2,6 +2,7 @@
 (()=>{
 const SUPABASE_URL='https://pmbdwbrmzkrlvefxtwvd.supabase.co';
 const SUPABASE_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBtYmR3YnJtemtybHZlZnh0d3ZkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc2MDE1MzUsImV4cCI6MjExMzE3NzUzNX0.1S0SJWZDDK0Lm8pGI0Bp7_RQ9qd2GqHghTIOXXXUoHE';
+const AIDE='<a href="/aide/">Aide</a>';
 const MODS=[['/app/','MiseEnPlace',['patron','gerant','cuisine','salle']],['/stock/','Stock',['patron','gerant','cuisine']],['/planning/','Planning',['patron','gerant','cuisine','salle']],['/couts/','Coûts et marges',['patron','gerant']]];
 const ROLES={patron:'Patron',gerant:'Gérant',cuisine:'Cuisine',salle:'Salle'};
 
@@ -105,7 +106,7 @@ ${cfg.tabs?'<nav class="tabs" id="nav" hidden aria-label="Sections"><div class="
  addEventListener('hashchange',render);
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&me)queue=queue.then(load).catch(()=>setSync('Hors ligne'))});
 }
-const modLinks=()=>MODS.filter(m=>!acct||m[2].includes(acct.role)).map(([h,l])=>`<a href="${h}" ${h===cfg.path?'aria-current="page"':''}>${l}</a>`).join('');
+const modLinks=()=>MODS.filter(m=>!acct||m[2].includes(acct.role)).map(([h,l])=>`<a href="${h}" ${h===cfg.path?'aria-current="page"':''}>${l}</a>`).join('')+AIDE;
 const can=(t,w)=>{const r=acct?.role;if(r==='patron'||r==='gerant')return true;if(r==='cuisine')return ['produits','fournisseurs','commandes','pertes'].includes(t)||(!w&&['employes','services','plats','reglages'].includes(t));if(r==='salle')return !w&&['employes','services','reglages'].includes(t);return false};
 function applyAcct(){
  $('mods').innerHTML=modLinks();

@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aide - MiseEnPlace</title>
+<meta name="description" content="Guide d'utilisation de MiseEnPlace : stock et commandes, planning du personnel, prix de revient et marges, équipe et rôles.">
+<style>
+  :root { --vert:#1f5f4a; --creme:#faf6ef; --orange:#e0793a; --noir:#222; --gris:#666; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html { scroll-behavior:smooth; scroll-padding-top:20px; }
+  body { font-family:Arial, Helvetica, sans-serif; color:var(--noir); background:var(--creme); line-height:1.65; }
+  a { color:var(--vert); }
+  header { background:#fff; box-shadow:0 1px 6px rgba(0,0,0,.08); }
+  nav { display:flex; justify-content:space-between; align-items:center; padding:14px 20px; max-width:1050px; margin:0 auto; flex-wrap:wrap; gap:10px; }
+  .logo { font-size:1.4rem; font-weight:bold; color:var(--vert); text-decoration:none; }
+  .bouton { display:inline-block; background:var(--vert); color:#fff; padding:10px 20px; border-radius:8px; font-weight:bold; text-decoration:none; }
+  main { max-width:820px; margin:0 auto; padding:44px 20px 70px; }
+  h1 { color:var(--vert); font-size:2.2rem; line-height:1.2; margin-bottom:10px; }
+  .intro { color:var(--gris); font-size:1.1rem; margin-bottom:20px; }
+  .sommaire { background:#fff; border-radius:12px; padding:14px 18px; box-shadow:0 2px 10px rgba(0,0,0,.06); margin-bottom:10px; line-height:2; }
+  h2 { color:var(--vert); font-size:1.5rem; margin:44px 0 12px; padding-top:6px; border-top:2px solid #e6dfd2; }
+  h3 { font-size:1.12rem; margin:22px 0 8px; }
+  p, ul, ol { margin-bottom:12px; }
+  ul, ol { padding-left:22px; }
+  li { margin-bottom:6px; }
+  table { width:100%; border-collapse:collapse; background:#fff; border-radius:12px; overflow:hidden; margin:6px 0 14px; font-size:.95rem; box-shadow:0 2px 10px rgba(0,0,0,.05); }
+  th, td { text-align:left; padding:10px 12px; border-bottom:1px solid #eee; vertical-align:top; }
+  th { background:#eef4f1; color:var(--vert); }
+  footer { background:var(--vert); color:#fff; text-align:center; padding:30px 20px; }
+  footer a { color:#fff; }
+  footer p { font-size:.9rem; opacity:.9; margin:6px 0 0; }
+  @media (max-width:600px) { h1 { font-size:1.8rem; } table { font-size:.85rem; } th, td { padding:8px; } }
+</style>
+</head>
+<body>
+<header><nav><a href="/" class="logo">MiseEnPlace</a><a href="/app/" class="bouton">Ouvrir l’application</a></nav></header>
+<main>
+<h1>Aide : utiliser MiseEnPlace</h1>
+<p class="intro">Ce guide explique comment utiliser MiseEnPlace au quotidien : le stock et les commandes, le planning de l’équipe et le calcul des marges.</p>
+<p class="sommaire"><a href="#tableau-de-bord-et-navigation">Tableau de bord et navigation</a> · <a href="#module-stock-et-commandes">Module Stock et commandes</a> · <a href="#module-planning-du-personnel">Module Planning du personnel</a> · <a href="#module-prix-de-revient-et-marges">Module Prix de revient et marges</a> · <a href="#equipe-et-roles">Équipe et rôles</a> · <a href="#problemes-frequents">Problèmes fréquents</a> · <a href="#contact">Contact</a></p>
+<h2 id="tableau-de-bord-et-navigation">Tableau de bord et navigation</h2>
+<p>Le tableau de bord résume votre restaurant en un écran et mène aux trois modules.</p>
+<ul>
+<li><strong>Alertes en haut</strong> : produits en stock bas, employés au-dessus de leur contrat, plats trop coûteux. Touchez une alerte pour aller directement au bon endroit.</li>
+<li><strong>Trois cartes</strong> : Stock et commandes, Planning du personnel, Prix de revient et marges, avec leurs chiffres clés. Touchez une carte pour ouvrir le module.</li>
+<li><strong>Menu du haut</strong> : depuis n'importe quel module, touchez <strong>MiseEnPlace</strong> pour revenir au tableau de bord, ou le nom d'un autre module pour y passer.</li>
+<li><strong>Votre restaurant</strong> : le nom saisi ici apparaît sur les bons de commande et les plannings envoyés.</li>
+</ul>
+<p>Trois boutons reviennent partout :</p>
+<table>
+<thead>
+<tr>
+<th>Bouton</th>
+<th>À quoi il sert</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Actualiser</td>
+<td>Recharge les dernières données, utile si un collègue vient de faire une modification</td>
+</tr>
+<tr>
+<td>Annuler (en bas de l'écran)</td>
+<td>Annule la dernière action pendant quelques secondes</td>
+</tr>
+<tr>
+<td>Charger les exemples</td>
+<td>Remplit le module avec des données fictives pour découvrir l'outil ; « Tout vider » les efface</td>
+</tr>
+</tbody>
+</table>
+<p>L'indication à côté de votre e-mail montre l'état de l'enregistrement : <strong>À jour</strong> ou <strong>Enregistré</strong> signifie que tout est sauvegardé en ligne.</p>
+<h2 id="module-stock-et-commandes">Module Stock et commandes</h2>
+<p>Le module Stock vous dit quoi commander, chez qui, et combien vous perdez. Il a quatre onglets.</p>
+<h3>Inventaire</h3>
+<ul>
+<li>Touchez <strong>+ Produit</strong> pour ajouter un produit : nom, catégorie, unité (kg, L, pièce…), quantité en stock, seuil d'alerte, prix unitaire et fournisseur.</li>
+<li>Pour compter, utilisez les boutons <strong>−</strong> et <strong>+</strong> ou tapez directement la quantité dans la case.</li>
+<li>Un produit à son seuil ou en dessous affiche <strong>Stock bas</strong> ; à zéro, <strong>Rupture</strong>. Ces produits remontent en haut de la liste.</li>
+<li>Cochez <strong>Stock bas seulement</strong> pour ne voir que ce qui manque. Touchez <strong>Modifier</strong> sous un produit pour changer ses informations ou le supprimer.</li>
+</ul>
+<h3>Commandes</h3>
+<ul>
+<li>Les produits en stock bas sont regroupés par fournisseur, avec une quantité proposée pour remonter au double du seuil. Vous pouvez changer chaque quantité.</li>
+<li><strong>Copier le bon</strong> copie le texte de la commande, à coller dans un e-mail ou un message. <strong>Ouvrir dans la messagerie</strong> prépare directement l'e-mail.</li>
+<li>Une fois la commande envoyée, touchez <strong>Marquer comme envoyée</strong>. À la livraison, touchez <strong>Réceptionner</strong> : les quantités s'ajoutent au stock.</li>
+</ul>
+<h3>Pertes</h3>
+<ul>
+<li>Choisissez le produit, la quantité et le motif (périmé, abîmé, erreur de préparation…), puis <strong>Enregistrer la perte</strong>. Le stock baisse automatiquement.</li>
+<li>Le total des pertes du mois et la répartition par motif s'affichent juste en dessous.</li>
+</ul>
+<h3>Fournisseurs</h3>
+<ul>
+<li>Ajoutez chaque fournisseur avec son e-mail et son téléphone : ils servent à préparer les bons de commande.</li>
+</ul>
+<h2 id="module-planning-du-personnel">Module Planning du personnel</h2>
+<p>Le planning se fait à la semaine, par poste, et compte les heures de chacun.</p>
+<h3>Équipe (à remplir en premier)</h3>
+<ul>
+<li>Touchez <strong>+ Employé</strong> : nom, poste (cuisine, salle, bar, plonge, autre), heures du contrat par semaine et téléphone.</li>
+</ul>
+<h3>Semaine</h3>
+<ul>
+<li>Les flèches <strong>‹ ›</strong> changent de semaine ; <strong>Cette semaine</strong> revient à aujourd'hui. Le menu des postes filtre l'affichage.</li>
+<li>Touchez <strong>+ Ajouter</strong> sous un jour, ou <strong>+ Service</strong>, pour créer un service : employé, date, début, fin, pause en minutes, poste et note.</li>
+<li>Touchez un service pour le modifier ou le supprimer. Pour <strong>échanger deux services</strong>, ouvrez l'un d'eux et choisissez l'autre dans <strong>Échanger avec</strong> : seuls les services du même poste sont proposés.</li>
+<li>Deux services du même employé qui se chevauchent sont signalés en rouge.</li>
+<li><strong>Copier la semaine précédente</strong> reprend tous les services de la semaine d'avant, à ajuster ensuite.</li>
+</ul>
+<h3>Heures</h3>
+<ul>
+<li>Pour chaque employé : les heures planifiées de la semaine face à son contrat. La barre verte correspond au contrat, la barre rouge aux heures supplémentaires.</li>
+<li>Un badge s'affiche au-delà du contrat, et un autre au-delà de 50 heures par semaine.</li>
+</ul>
+<h3>Partager</h3>
+<ul>
+<li>Choisissez <strong>Toute l'équipe</strong> ou un employé : le planning de la semaine se met en texte.</li>
+<li><strong>Copier le texte</strong> pour le coller où vous voulez, ou <strong>Envoyer par WhatsApp</strong>. Il n'y a pas de notification automatique : l'envoi passe par ce message.</li>
+</ul>
+<h2 id="module-prix-de-revient-et-marges">Module Prix de revient et marges</h2>
+<p>Ce module calcule ce que coûte et rapporte chaque plat, à partir des prix de votre stock. Ajoutez donc d'abord vos produits dans le module Stock.</p>
+<h3>Fiches techniques</h3>
+<ul>
+<li>Touchez <strong>+ Fiche technique</strong> : nom du plat, catégorie, prix de vente TTC, nombre de portions de la recette et TVA (8,1 % par défaut).</li>
+<li>Ajoutez chaque ingrédient avec <strong>+ Ingrédient</strong> : choisissez le produit, la quantité et l'unité (g ou kg, ml, cl, dl ou L…). Le coût par portion et la marge se calculent pendant la saisie.</li>
+<li>Si le prix d'un produit change dans le Stock, les coûts des plats se mettent à jour tout seuls.</li>
+</ul>
+<p>Chaque fiche affiche quatre chiffres :</p>
+<table>
+<thead>
+<tr>
+<th>Chiffre</th>
+<th>Ce qu'il veut dire</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Coût</td>
+<td>Prix des ingrédients pour une portion</td>
+</tr>
+<tr>
+<td>Marge</td>
+<td>Prix de vente hors TVA moins le coût</td>
+</tr>
+<tr>
+<td>Coefficient</td>
+<td>Prix de vente hors TVA divisé par le coût</td>
+</tr>
+<tr>
+<td>Coût matière</td>
+<td>Part du prix hors TVA qui part dans les ingrédients ; au-delà de 35 %, le plat est signalé</td>
+</tr>
+</tbody>
+</table>
+<h3>Rentabilité</h3>
+<ul>
+<li>Classe vos plats de la plus forte à la plus faible marge par portion, puis selon la marge réellement gagnée sur les ventes des 30 derniers jours.</li>
+</ul>
+<h3>Ventes</h3>
+<ul>
+<li>Choisissez la date, indiquez combien de fois chaque plat a été vendu, puis <strong>Enregistrer et déduire du stock</strong>. Les ingrédients utilisés sont retirés du stock automatiquement.</li>
+<li>Supprimer une vente de l'historique remet les ingrédients dans le stock.</li>
+</ul>
+<h2 id="equipe-et-roles">Équipe et rôles</h2>
+<p>Chaque membre de l'équipe peut avoir son propre compte, avec un rôle qui limite ce qu'il voit. Seul le patron (le compte qui a créé le restaurant) gère l'équipe.</p>
+<table>
+<thead>
+<tr>
+<th>Rôle</th>
+<th>Ce qu'il peut faire</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Patron</td>
+<td>Tout, y compris l'équipe et l'abonnement</td>
+</tr>
+<tr>
+<td>Gérant</td>
+<td>Tous les modules, sans gérer l'équipe</td>
+</tr>
+<tr>
+<td>Cuisine</td>
+<td>Le stock complet, et le planning en lecture seule</td>
+</tr>
+<tr>
+<td>Salle</td>
+<td>Le planning en lecture seule</td>
+</tr>
+</tbody>
+</table>
+<h3>Inviter un employé</h3>
+<ol>
+<li>Dans le tableau de bord, rubrique <strong>Équipe et accès</strong>, saisissez l'e-mail de l'employé, choisissez son rôle et, si possible, sa fiche employé du planning. Touchez <strong>Inviter</strong>.</li>
+<li>L'employé va sur <a href="/app/">la page de connexion</a>, touche <strong>Créer un compte</strong> avec <strong>la même adresse e-mail</strong>, puis confirme son e-mail.</li>
+<li>À sa connexion, il arrive directement dans votre restaurant. Si vous l'avez relié à sa fiche, ses propres services sont mis en évidence dans le planning.</li>
+</ol>
+<p>Dans la même rubrique, le patron peut changer un rôle, relier une fiche ou retirer quelqu'un (touchez <strong>Retirer</strong>, puis <strong>Confirmer le retrait</strong>).</p>
+<h2 id="problemes-frequents">Problèmes fréquents</h2>
+<p>La plupart des blocages se règlent en rechargeant la page ou en vérifiant l'adresse e-mail utilisée.</p>
+<table>
+<thead>
+<tr>
+<th>Problème</th>
+<th>Solution</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Un produit en stock bas n'apparaît pas dans Commandes</td>
+<td>Il est déjà dans une commande en cours : réceptionnez ou annulez cette commande</td>
+</tr>
+<tr>
+<td>La quantité proposée à commander ne convient pas</td>
+<td>Changez-la directement dans la case avant de copier le bon</td>
+</tr>
+<tr>
+<td>Un bon de commande n'indique pas d'e-mail</td>
+<td>Ajoutez l'e-mail du fournisseur dans l'onglet Fournisseurs, puis reliez-le au produit avec Modifier</td>
+</tr>
+<tr>
+<td>Le coût d'un plat est à 0 CHF</td>
+<td>Ses ingrédients n'ont pas de prix : complétez le prix unitaire des produits dans le Stock</td>
+</tr>
+<tr>
+<td>« Ingrédient supprimé du stock » sur une fiche</td>
+<td>Le produit a été supprimé : ouvrez la fiche et choisissez un autre ingrédient</td>
+</tr>
+<tr>
+<td>Deux services s'affichent en rouge</td>
+<td>Ils se chevauchent pour le même employé : corrigez les horaires de l'un d'eux</td>
+</tr>
+<tr>
+<td>« Votre rôle ne permet pas de modifier ces données »</td>
+<td>Normal pour les rôles Cuisine et Salle sur le planning : seul le patron ou le gérant le modifie</td>
+</tr>
+<tr>
+<td>Une modification faite par erreur</td>
+<td>Touchez Annuler en bas de l'écran dans les secondes qui suivent</td>
+</tr>
+<tr>
+<td>Les données d'un collègue n'apparaissent pas</td>
+<td>Touchez Actualiser ; si « Hors ligne » s'affiche, vérifiez la connexion Internet</td>
+</tr>
+</tbody>
+</table>
+<h2 id="contact">Contact</h2>
+<p>Une question non traitée ici : écrivez à <a href="mailto:allanch.vd@gmail.com">allanch.vd@gmail.com</a> en précisant l'e-mail de votre compte, le module concerné et, si possible, une capture d'écran. Réponse sous 24 heures.</p>
+</main>
+<footer>
+  <p><strong>MiseEnPlace</strong> - Le logiciel des restaurateurs</p>
+  <p><a href="/aide/">Aide</a> · <a href="/mentions-legales/">Mentions légales</a> · <a href="/conditions/">Conditions d'utilisation</a> · <a href="/confidentialite/">Politique de confidentialité</a></p>
+</footer>
+</body>
+</html>
