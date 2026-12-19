@@ -97,7 +97,7 @@ ${cfg.tabs?'<nav class="tabs" id="nav" hidden aria-label="Sections"><div class="
   if(error)authErr(/confirm/i.test(error.message)?'Adresse e-mail pas encore confirmée : ouvrez le lien reçu par e-mail.':'E-mail ou mot de passe incorrect.')});
  document.addEventListener('click',async e=>{const b=e.target.closest('[data-core]');if(!b)return;const a=b.dataset.core;
   if(a==='close')close();
-  else if(a==='refresh')queue=queue.then(load).catch(er=>toast('Impossible de charger : '+er.message));
+  else if(a==='refresh')queue=queue.then(async()=>{const {data}=await sb.rpc('mon_compte');if(data){acct=data;applyAcct()}await load()}).catch(er=>toast('Impossible de charger : '+er.message));
   else if(a==='logout')sb.auth.signOut();
   else if(a==='signup')signup();
   else if(a==='forgot'){const email=$('aMail').value.trim();if(!email)return authErr('Indiquez d’abord votre e-mail.');const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+'/app/'});authErr(error?error.message:'E-mail envoyé : suivez le lien pour choisir un nouveau mot de passe.')}
@@ -111,7 +111,7 @@ function applyAcct(){
  $('mods').innerHTML=modLinks();
  ro=!acct.actif;document.body.classList.toggle('ro',ro);
  const days=Math.ceil((new Date(acct.trial_end)-Date.now())/864e5),tr=$('trial');
- if(!acct.abonne){tr.hidden=false;tr.classList.toggle('fin',ro);tr.textContent=ro?'Votre essai gratuit est terminé : vos données restent consultables mais ne peuvent plus être modifiées. Pour continuer, abonnez-vous en écrivant à allanch.vd@gmail.com.':`Essai gratuit : ${days} jour${days>1?'s':''} restant${days>1?'s':''}.`}else tr.hidden=true;
+ if(!acct.abonne){const pat=acct.role==='patron',lk=pat?' <a href="/app/#abonnement" style="color:inherit;text-decoration:underline">Choisir une formule</a>':' Demandez au patron de s’abonner.';tr.hidden=false;tr.classList.toggle('fin',ro);tr.innerHTML=(ro?'Votre essai gratuit est terminé : vos données restent consultables mais ne peuvent plus être modifiées.':`Essai gratuit : ${days} jour${days>1?'s':''} restant${days>1?'s':''}.`)+lk}else tr.hidden=true;
  const ok=MODS.find(m=>m[0]===cfg.path)?.[2].includes(acct.role)??true;
  $('denied').hidden=ok;$('app').hidden=!ok;if($('nav'))$('nav').hidden=!ok;
  return ok;

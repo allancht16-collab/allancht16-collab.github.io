@@ -18,6 +18,13 @@
 .mod li.hot b{color:var(--acc)}
 .mod .go{margin-top:auto;font-weight:700;color:var(--c)}
 .alerts{display:grid;gap:8px;margin:0 0 18px}
+.plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px}
+.plan{display:flex;flex-direction:column;gap:6px;border:1px solid var(--line);border-radius:14px;padding:16px}
+.plan.best{border:2px solid var(--acc)}
+.plan b{font:700 22px "Red Hat Display",sans-serif}
+.plan .prix{font-weight:700;font-size:18px}
+.btn{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:10px;text-decoration:none;margin-top:auto}
+.merci{background:var(--ok2);color:var(--ok);border-radius:12px;padding:12px 16px;font-weight:600;margin-bottom:14px}
 .alerts a{display:block;background:var(--acc2);color:var(--ink);border-radius:12px;padding:10px 14px;text-decoration:none;font-weight:600}
 </style>
 </head>
@@ -26,6 +33,15 @@
  <h2 id="hello"></h2>
  <div class="alerts" id="alerts"></div>
  <div class="mods3" id="cards"></div>
+ <div class="grp" id="abonnement" style="margin-top:18px" hidden>
+  <h3>Abonnement</h3>
+  <p id="abState" style="margin:6px 0 12px"></p>
+  <div class="plans" id="plans">
+   <div class="plan"><b>Essentiel</b><span class="prix">29 CHF / mois</span><span class="mut">Un module au choix, jusqu’à 10 utilisateurs, support par e-mail.</span><a class="pri btn" data-plan="essentiel" href="#">S’abonner</a></div>
+   <div class="plan best"><b>Pro</b><span class="prix">69 CHF / mois</span><span class="mut">Les trois modules, utilisateurs illimités, support prioritaire.</span><a class="pri btn" data-plan="pro" href="#">S’abonner</a></div>
+  </div>
+  <p class="mut" style="margin:12px 0 0;font-size:14px">Paiement sécurisé par carte via Stripe. Abonnement mensuel, résiliable à tout moment. <a href="https://billing.stripe.com/p/login/dRm3cuakQ7fjesXcxdcMM00" target="_blank" rel="noopener">Gérer ou résilier mon abonnement</a></p>
+ </div>
  <div class="grp" id="team" style="margin-top:18px" hidden>
   <h3>Équipe et accès</h3>
   <p class="mut" style="margin:4px 0 12px;font-size:14px">Invitez vos employés : ils créent ensuite leur compte avec la même adresse e-mail sur cette page et arrivent directement dans votre restaurant.</p>
@@ -81,6 +97,15 @@ function render(){
   (okC?card('/couts/','#7a4fb5','Prix de revient et marges',[['Fiches techniques',s.plats.length],['Coût matière moyen',num(fc*100,1)+' %',fc>0.35],['Plats au-dessus de 35 %',hi,hi>0],['Ventes sur 30 jours',chf(s.ventes.filter(v=>v.date>=addDays(t,-29)).reduce((a,v)=>a+(v.ca||0),0))]],'Ouvrir les marges'):'');
  $('resto').value=s.resto;
  $('rGrp').hidden=!M.can('reglages',true);
+ const ac=M.acct,ab=$('abonnement');ab.hidden=ac?.role!=='patron';
+ if(ac){const fin=new Date(ac.trial_end).toLocaleDateString('fr-CH',{day:'numeric',month:'long',year:'numeric'}),F={essentiel:'Essentiel',pro:'Pro'};
+  $('abState').innerHTML=ac.abonne?`<span class="badge ok" style="margin:0">Abonné</span> Formule ${esc(F[ac.formule]||ac.formule||'')} active. Merci !`:(ac.actif?`Essai gratuit jusqu’au <b>${esc(fin)}</b>. Choisissez une formule pour continuer après l’essai.`:`<b>Votre essai est terminé.</b> Abonnez-vous pour modifier à nouveau vos données.`);
+  $('plans').hidden=!!ac.abonne;
+  const L={essentiel:'https://buy.stripe.com/dRm3cuakQ7fjesXcxdcMM00',pro:'https://buy.stripe.com/6oUfZg9gM8jnbgL0OvcMM01'};
+  document.querySelectorAll('[data-plan]').forEach(a=>a.href=`${L[a.dataset.plan]}?client_reference_id=${encodeURIComponent(ac.resto)}&prefilled_email=${encodeURIComponent(ac.email||'')}`);
+  if(location.hash==='#merci'&&!$('merciMsg')){$('hello').insertAdjacentHTML('afterend','<p class="merci" id="merciMsg">Merci pour votre abonnement ! Il s’active automatiquement dans les secondes qui suivent : appuyez sur Actualiser si le bandeau d’essai est encore affiché.</p>')}
+  if(location.hash==='#abonnement')setTimeout(()=>ab.scrollIntoView({behavior:'smooth'}),100);
+ }
  const showTeam=M.can('employes',true);$('team').hidden=!showTeam;
  $('tForm').hidden=M.acct?.role!=='patron';
  $('tEmp').innerHTML='<option value="">Aucune</option>'+s.emps.map(e=>`<option value="${esc(e.id)}">${esc(e.nom)}</option>`).join('');
